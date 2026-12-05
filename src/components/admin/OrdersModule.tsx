@@ -395,7 +395,7 @@ export function OrdersModule({
                       Emballage cadeau activé — Masquer les prix sur le bon de livraison !
                     </b>
                     {selectedOrder.giftMessage && (
-                      <div style={{ marginTop: 4, fontStyle: 'italic' }}>
+                      <div style={{ marginTop: 4 }}>
                         « {selectedOrder.giftMessage} »
                       </div>
                     )}

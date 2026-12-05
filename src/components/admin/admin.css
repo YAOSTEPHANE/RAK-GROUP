@@ -53,7 +53,7 @@
 
 .bo-brand-lockup b {
   display: block;
-  font-family: var(--font-display), Georgia, serif;
+  font-family: var(--font-sans), system-ui, sans-serif;
   font-size: 20px;
   letter-spacing: 0.14em;
   line-height: 1.05;
@@ -360,7 +360,7 @@
 }
 
 .bo-kpi b {
-  font-family: var(--font-display), Georgia, serif;
+  font-family: var(--font-sans), system-ui, sans-serif;
   font-size: 32px;
   font-weight: 600;
   line-height: 1.05;

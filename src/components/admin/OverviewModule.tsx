@@ -154,7 +154,7 @@ export function OverviewModule({ db, brandScope, navigateTo, notify }: AdminCont
                   <b style={{ color: brand.color, fontSize: 15 }}>{brand.name}</b>
                   <span className="bo-pill">{pct} %</span>
                 </div>
-                <div style={{ fontFamily: 'var(--font-display), Georgia, serif', fontSize: 28, fontWeight: 600, margin: '6px 0' }}>
+                <div style={{ fontFamily: 'var(--font-sans), system-ui, sans-serif', fontSize: 28, fontWeight: 600, margin: '6px 0' }}>
                   {formatFcfa(analytics.brandNet[b])}
                 </div>
                 <div className="muted" style={{ fontSize: 12 }}>
