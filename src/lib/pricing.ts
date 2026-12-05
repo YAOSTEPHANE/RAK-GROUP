@@ -10,20 +10,45 @@ import type {
 } from './types';
 
 export const LOOK_DISCOUNT_RATE = 0.1; // -10% when all 3 brands are in cart
-export const FREE_SHIPPING_THRESHOLD = 60;
+export const FREE_SHIPPING_THRESHOLD = 40000; // 40 000 FCFA
+export const PROMO_BIENVENUE_DISCOUNT = 3000; // 3 000 FCFA
 
 export const SHIPPING_OPTIONS = [
-  { id: 'domicile' as const, t: 'Livraison à domicile', d: '2 à 3 jours ouvrés · offerte dès 60 €', price: 4.9, free: true },
-  { id: 'express' as const, t: 'Express 24 h', d: 'Pour toute commande passée avant 13 h', price: 9.9, free: false },
-  { id: 'relais' as const, t: 'Point relais', d: '3 à 4 jours ouvrés · offert dès 60 €', price: 3.9, free: true },
-  { id: 'boutique' as const, t: 'Retrait en boutique Rak Group', d: 'Prêt en 2 h', price: 0, free: true },
+  {
+    id: 'domicile' as const,
+    t: 'Livraison à domicile',
+    d: '2 à 3 jours ouvrés · offerte dès 40 000 FCFA',
+    price: 3000,
+    free: true,
+  },
+  {
+    id: 'express' as const,
+    t: 'Express 24 h',
+    d: 'Pour toute commande passée avant 13 h',
+    price: 6500,
+    free: false,
+  },
+  {
+    id: 'relais' as const,
+    t: 'Point relais',
+    d: '3 à 4 jours ouvrés · offert dès 40 000 FCFA',
+    price: 2500,
+    free: true,
+  },
+  {
+    id: 'boutique' as const,
+    t: 'Retrait en boutique Rak Group',
+    d: 'Prêt en 2 h',
+    price: 0,
+    free: true,
+  },
 ];
 
 export const PAYMENT_OPTIONS = [
+  { id: 'momo' as const, t: 'Mobile Money', d: 'Orange Money, Wave, MTN MoMo' },
   { id: 'card' as const, t: 'Carte bancaire', d: 'Visa, Mastercard · 3-D Secure' },
   { id: 'paypal' as const, t: 'PayPal', d: 'Redirection sécurisée' },
-  { id: 'momo' as const, t: 'Mobile Money', d: 'Orange Money, Wave, MTN MoMo' },
-  { id: 'x3' as const, t: 'Paiement en 3× sans frais', d: 'À partir de 90 €' },
+  { id: 'x3' as const, t: 'Paiement en 3× sans frais', d: 'À partir de 60 000 FCFA' },
 ];
 
 export const SIZE_TABLE = [
@@ -38,13 +63,8 @@ export const SIZE_TABLE = [
   { eu: 43, cm: 27.7, uk: 9, us: 11.5 },
 ];
 
-export function formatEuro(amount: number): string {
-  return (
-    amount.toLocaleString('fr-FR', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }) + ' €'
-  );
+export function formatFcfa(amount: number): string {
+  return Math.round(amount).toLocaleString('fr-FR') + ' FCFA';
 }
 
 export function priceFrom(product: Product): number {
@@ -112,9 +132,9 @@ export function calculateTotals(
     if (product) brandSet.add(product.brand);
   }
   const brands = Array.from(brandSet);
-  const look = brands.length === 3 ? Math.round(sub * LOOK_DISCOUNT_RATE * 100) / 100 : 0;
-  const promo = promoCode === 'BIENVENUE' && sub > 0 ? 5 : 0;
-  const base = Math.max(0, Math.round((sub - look - promo) * 100) / 100);
+  const look = brands.length === 3 ? Math.round(sub * LOOK_DISCOUNT_RATE) : 0;
+  const promo = promoCode === 'BIENVENUE' && sub > 0 ? PROMO_BIENVENUE_DISCOUNT : 0;
+  const base = Math.max(0, Math.round(sub - look - promo));
 
   const shipOpt = SHIPPING_OPTIONS.find((s) => s.id === shipId) ?? SHIPPING_OPTIONS[0];
   const ship =
@@ -125,14 +145,14 @@ export function calculateTotals(
         : shipOpt.price;
 
   return {
-    sub: Math.round(sub * 100) / 100,
+    sub: Math.round(sub),
     count,
     brands,
     look,
     promo,
     base,
     ship,
-    total: Math.round((base + ship) * 100) / 100,
+    total: Math.round(base + ship),
   };
 }
 
@@ -152,12 +172,12 @@ export function computeBrandBreakdown(
   const lines: BrandRevenueLine[] = [];
   for (const [brand, gross] of grossByBrand.entries()) {
     const ratio = totalGross > 0 ? gross / totalGross : 0;
-    const discountShare = Math.round(totalDiscount * ratio * 100) / 100;
+    const discountShare = Math.round(totalDiscount * ratio);
     lines.push({
       brand,
-      gross: Math.round(gross * 100) / 100,
+      gross: Math.round(gross),
       discountShare,
-      net: Math.round((gross - discountShare) * 100) / 100,
+      net: Math.round(gross - discountShare),
     });
   }
   return lines;

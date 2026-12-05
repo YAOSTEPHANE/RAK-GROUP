@@ -45,6 +45,7 @@ export interface Product {
   sub: string;
   shape: ProductShape;
   c: string;
+  image?: string;
   bg?: [string, string];
   badge?: string;
   old?: number;

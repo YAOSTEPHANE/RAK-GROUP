@@ -1,8 +1,19 @@
 import Link from 'next/link';
-import { ArrowRight, CreditCard, MessageCircle, ShoppingBag, UserCheck } from 'lucide-react';
+import {
+  ArrowRight,
+  Check,
+  CreditCard,
+  Crown,
+  MessageCircle,
+  ShoppingBag,
+  Sparkles,
+  UserCheck,
+} from 'lucide-react';
+import { HomeInteractiveShowcase } from '@/components/HomeInteractiveShowcase';
 import { ProductArt } from '@/components/ProductArt';
-import { ProductCard } from '@/components/ProductCard';
+import { RatingStars } from '@/components/RatingStars';
 import { BRANDS, BRAND_ORDER } from '@/data/seed';
+import { formatFcfa, priceFrom } from '@/lib/pricing';
 import { readDb } from '@/lib/store';
 
 export const dynamic = 'force-dynamic';
@@ -10,9 +21,6 @@ export const dynamic = 'force-dynamic';
 export default function HomePage() {
   const db = readDb();
   const byId = new Map(db.products.map((p) => [p.id, p]));
-  const best = ['h1', 'e1', 's1', 'e5', 'h3', 's5', 'e6', 's4']
-    .map((id) => byId.get(id))
-    .filter((p): p is NonNullable<typeof p> => Boolean(p));
 
   const stackItems = [
     { brand: BRANDS.hair, product: byId.get('h1')! },
@@ -20,12 +28,24 @@ export default function HomePage() {
     { brand: BRANDS.sandale, product: byId.get('s1')! },
   ];
 
+  const marqueeItems = [
+    "Rak'Essence · Signature olfactive",
+    'Rak Hair · Longueur & densité certifiées',
+    'Mo Sandale · Séries limitées numérotées',
+    '−10 % sur votre look complet',
+    'Livraison offerte dès 40 000 FCFA',
+    'Un compte · Un panier · Un paiement',
+  ];
+
   return (
     <div>
-      <section className="hero">
+      <section className="hero hero-halo">
         <div className="container hero-grid">
           <div>
-            <div className="eyebrow">Une seule maison · Trois univers</div>
+            <div className="hero-badge">
+              <Crown size={13} color="#B08D57" />
+              <span>Une seule maison · Trois univers</span>
+            </div>
             <h1>
               L&apos;allure
               <br />
@@ -65,12 +85,17 @@ export default function HomePage() {
             {stackItems.map(({ brand, product }) => {
               const bg = product.bg ?? brand.bg;
               return (
-                <Link key={brand.id} href={`/marques/${brand.id}`} className="stack-item">
+                <Link
+                  key={brand.id}
+                  href={`/marques/${brand.id}`}
+                  className="stack-item"
+                  style={{ '--stack-accent': brand.color } as React.CSSProperties}
+                >
                   <div
                     className="stack-art"
                     style={{ background: `linear-gradient(160deg, ${bg[0]}, ${bg[1]})` }}
                   >
-                    <ProductArt product={product} size="88%" />
+                    <ProductArt product={product} />
                   </div>
                   <div>
                     <span className="zone" style={{ color: brand.color }}>
@@ -78,6 +103,7 @@ export default function HomePage() {
                     </span>
                     <h3>{brand.name}</h3>
                     <p>{brand.tagline}</p>
+                    <span className="stack-price">Dès {formatFcfa(priceFrom(product))}</span>
                   </div>
                   <span className="arrow-circle">
                     <ArrowRight size={18} />
@@ -88,6 +114,17 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      <div className="ux-marquee" aria-hidden="true">
+        <div className="ux-marquee-track">
+          {[...marqueeItems, ...marqueeItems].map((text, idx) => (
+            <span key={idx} className="ux-marquee-item">
+              <Sparkles size={11} color="#B08D57" />
+              <span>{text}</span>
+            </span>
+          ))}
+        </div>
+      </div>
 
       <section className="container">
         <div className="promises">
@@ -110,7 +147,7 @@ export default function HomePage() {
               <CreditCard size={22} />
             </div>
             <h4>Un seul paiement</h4>
-            <p>Carte, PayPal, Mobile Money ou 3× sans frais. Une transaction.</p>
+            <p>Mobile Money, Carte, PayPal ou 3× sans frais. Une transaction.</p>
           </div>
           <div className="promise">
             <div className="ic">
@@ -139,17 +176,19 @@ export default function HomePage() {
           <div className="universe-cards">
             {BRAND_ORDER.map((b) => {
               const brand = BRANDS[b];
-              const featured = byId.get(b === 'essence' ? 'e5' : b === 'hair' ? 'h1' : 's5')!;
               return (
                 <Link
                   key={b}
                   href={`/marques/${b}`}
                   className="ucard"
-                  style={{ background: `linear-gradient(165deg, ${brand.color}, ${brand.dark})` }}
+                  style={{ background: brand.dark }}
                 >
-                  <div className="uart">
-                    <ProductArt product={featured} size="220px" />
-                  </div>
+                  <img
+                    src={`/images/brands/${b}.png`}
+                    alt={brand.name}
+                    className="ucard-img"
+                  />
+                  <div className="ucard-scrim" />
                   <span className="zone">{brand.verb}</span>
                   <h3>{brand.name}</h3>
                   <p>{brand.desc.split('.')[0]}.</p>
@@ -166,7 +205,9 @@ export default function HomePage() {
       <section className="container">
         <div className="look-banner">
           <div>
-            <div className="eyebrow">✦ Composer mon look</div>
+            <div className="eyebrow" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <Sparkles size={12} /> Composer mon look
+            </div>
             <h2>
               Votre look complet, <em>en une commande.</em>
             </h2>
@@ -178,6 +219,12 @@ export default function HomePage() {
             <Link className="btn btn-gold" href="/look">
               Je compose mon look <ArrowRight size={17} />
             </Link>
+            <div className="look-presets-bar">
+              <Link href="/look?preset=mariage">Look Mariage</Link>
+              <Link href="/look?preset=soiree">Look Soirée</Link>
+              <Link href="/look?preset=quotidien">Quotidien</Link>
+              <Link href="/look?preset=vacances">Vacances</Link>
+            </div>
           </div>
           <div className="look-visual">
             {[
@@ -192,8 +239,8 @@ export default function HomePage() {
                   className="lv"
                   style={{ background: `linear-gradient(180deg, ${bg[0]}, ${bg[1]})` }}
                 >
-                  <ProductArt product={p} size="80%" />
-                  <span>{z}</span>
+                  <ProductArt product={p} />
+                  <span className="lv-caption">{z}</span>
                 </div>
               );
             })}
@@ -201,26 +248,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="section">
-        <div className="container">
-          <div className="section-head">
-            <div>
-              <div className="eyebrow">Les favoris de nos clientes</div>
-              <h2>
-                Best-sellers <em>de la maison</em>
-              </h2>
-            </div>
-            <Link className="link" href="/recherche">
-              Voir tout le catalogue
-            </Link>
-          </div>
-          <div className="grid four">
-            {best.map((p) => (
-              <ProductCard key={p.id} product={p} />
-            ))}
-          </div>
-        </div>
-      </section>
+      <HomeInteractiveShowcase products={db.products} />
 
       <section className="container">
         <div className="section-head">
@@ -246,7 +274,7 @@ export default function HomePage() {
                   className="ta"
                   style={{ background: `linear-gradient(160deg, ${bg[0]}, ${bg[1]})` }}
                 >
-                  <ProductArt product={p} size="78%" />
+                  <ProductArt product={p} />
                 </div>
                 <div>
                   <b>{tile.title}</b>
@@ -267,39 +295,63 @@ export default function HomePage() {
                 Elles ont composé <em>leur allure</em>
               </h2>
             </div>
-            <span className="muted">
-              <span className="stars">★★★★★</span> 4,8/5 · 2 140 avis
+            <span className="muted" style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+              <RatingStars rating={5} /> 4,8/5 · 2 140 avis
             </span>
           </div>
           <div className="testis">
             <div className="testi">
-              <span className="stars">★★★★★</span>
+              <div className="testi-head">
+                <span className="testi-avatar">MK</span>
+                <div>
+                  <RatingStars rating={5} />
+                  <div style={{ fontSize: 12, display: 'flex', alignItems: 'center', gap: 4, marginTop: 2 }} className="muted">
+                    <Check size={12} color="#2F6B5E" /> Achat vérifié · Look Mariage
+                  </div>
+                </div>
+              </div>
               <q>
                 Perruque, parfum et sandales pour mon mariage, tout en une commande et livré à temps.
                 Un vrai soulagement.
               </q>
               <div className="who">
-                <b>Mireille K.</b> · Look Mariage
+                <b>Mireille K.</b> · Abidjan
               </div>
             </div>
             <div className="testi">
-              <span className="stars">★★★★★</span>
+              <div className="testi-head">
+                <span className="testi-avatar">GA</span>
+                <div>
+                  <RatingStars rating={5} />
+                  <div style={{ fontSize: 12, display: 'flex', alignItems: 'center', gap: 4, marginTop: 2 }} className="muted">
+                    <Check size={12} color="#2F6B5E" /> Achat vérifié · Rak Hair
+                  </div>
+                </div>
+              </div>
               <q>
                 Les fiches sont très claires : longueur, densité, texture… J’ai reçu exactement ce
                 que j’imaginais.
               </q>
               <div className="who">
-                <b>Grâce A.</b> · Rak Hair
+                <b>Grâce A.</b> · Dakar
               </div>
             </div>
             <div className="testi">
-              <span className="stars">★★★★★</span>
+              <div className="testi-head">
+                <span className="testi-avatar">NL</span>
+                <div>
+                  <RatingStars rating={5} />
+                  <div style={{ fontSize: 12, display: 'flex', alignItems: 'center', gap: 4, marginTop: 2 }} className="muted">
+                    <Check size={12} color="#2F6B5E" /> Achat vérifié · Rak&apos;Essence
+                  </div>
+                </div>
+              </div>
               <q>
                 Le pack découverte puis le coffret pour ma mère : emballage magnifique, message
                 personnalisé inclus.
               </q>
               <div className="who">
-                <b>Nadia L.</b> · Rak&apos;Essence
+                <b>Nadia L.</b> · Paris
               </div>
             </div>
           </div>

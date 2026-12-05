@@ -3,11 +3,29 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { CreditCard, Gift, MapPin, RefreshCw, ShieldCheck, Smartphone, Store, Truck, Zap } from 'lucide-react';
+import {
+  Check,
+  CreditCard,
+  Gift,
+  MapPin,
+  RefreshCw,
+  ShieldCheck,
+  Smartphone,
+  Sparkles,
+  Store,
+  Truck,
+  Zap,
+} from 'lucide-react';
 import { ProductArt } from '@/components/ProductArt';
 import { useMarketplace } from '@/components/MarketplaceContext';
 import { BRANDS } from '@/data/seed';
-import { PAYMENT_OPTIONS, SHIPPING_OPTIONS, calculateTotals, formatEuro } from '@/lib/pricing';
+import {
+  FREE_SHIPPING_THRESHOLD,
+  PAYMENT_OPTIONS,
+  SHIPPING_OPTIONS,
+  calculateTotals,
+  formatFcfa,
+} from '@/lib/pricing';
 import type { PaymentId, Product, ShippingId } from '@/lib/types';
 
 export function CheckoutClient({ products }: { products: Product[] }) {
@@ -17,19 +35,20 @@ export function CheckoutClient({ products }: { products: Product[] }) {
   const { cart, clearCart, notify } = useMarketplace();
 
   const [shipId, setShipId] = useState<ShippingId>('domicile');
-  const [payId, setPayId] = useState<PaymentId>('card');
+  const [payId, setPayId] = useState<PaymentId>('momo');
+  const [momoOperator, setMomoOperator] = useState('Orange Money');
   const [submitting, setSubmitting] = useState(false);
   const [giftWrap, setGiftWrap] = useState(false);
   const [giftMessage, setGiftMessage] = useState('');
   const [form, setForm] = useState({
     email: 'mireille.k@email.com',
-    phone: '+33 6 12 34 56 78',
+    phone: '+225 07 12 34 56 78',
     firstName: 'Mireille',
     lastName: 'Kouassi',
-    address: '12 rue des Lilas',
-    zip: '75011',
-    city: 'Paris',
-    country: 'France',
+    address: 'Cocody Riviera Palmeraie',
+    zip: '01 BP',
+    city: 'Abidjan',
+    country: "Côte d'Ivoire",
   });
 
   const byId = new Map(products.map((p) => [p.id, p]));
@@ -99,6 +118,23 @@ export function CheckoutClient({ products }: { products: Product[] }) {
 
   return (
     <div className="container">
+      <div className="checkout-stepper" aria-label="Étapes de commande">
+        <Link href="/panier" className="cs-step done">
+          <i>
+            <Check size={13} />
+          </i>{' '}
+          Mon panier
+        </Link>
+        <span className="cs-line" />
+        <span className="cs-step active">
+          <i>2</i> Livraison &amp; paiement
+        </span>
+        <span className="cs-line" />
+        <span className="cs-step">
+          <i>3</i> Confirmation
+        </span>
+      </div>
+
       <div className="page-title">
         <div className="eyebrow">Commande sécurisée · 1 seul paiement</div>
         <h1>Finaliser ma commande</h1>
@@ -200,7 +236,10 @@ export function CheckoutClient({ products }: { products: Product[] }) {
               <span className="num">3</span>Mode de livraison
             </h3>
             {SHIPPING_OPTIONS.map((opt) => {
-              const cost = (opt.free && totals.base >= 60) || opt.price === 0 ? 0 : opt.price;
+              const cost =
+                (opt.free && totals.base >= FREE_SHIPPING_THRESHOLD) || opt.price === 0
+                  ? 0
+                  : opt.price;
               return (
                 <label
                   key={opt.id}
@@ -217,7 +256,7 @@ export function CheckoutClient({ products }: { products: Product[] }) {
                     <b style={{ display: 'block', fontSize: 14.5 }}>{opt.t}</b>
                     <small className="muted">{opt.d}</small>
                   </div>
-                  <span className="rc-price">{cost === 0 ? 'Offerte' : formatEuro(cost)}</span>
+                  <span className="rc-price">{cost === 0 ? 'Offerte' : formatFcfa(cost)}</span>
                 </label>
               );
             })}
@@ -267,25 +306,31 @@ export function CheckoutClient({ products }: { products: Product[] }) {
                       </p>
                     )}
                     {opt.id === 'momo' && (
-                      <div className="fields">
-                        <div className="field">
-                          <label>Opérateur</label>
-                          <select>
-                            <option>Orange Money</option>
-                            <option>Wave</option>
-                            <option>MTN MoMo</option>
-                            <option>Moov Money</option>
-                          </select>
+                      <div>
+                        <label style={{ display: 'block', fontSize: 12, color: 'var(--muted)', marginBottom: 6 }}>
+                          Choisissez votre opérateur Mobile Money
+                        </label>
+                        <div className="momo-grid">
+                          {['Orange Money', 'Wave', 'MTN MoMo', 'Moov Money'].map((op) => (
+                            <button
+                              key={op}
+                              type="button"
+                              className={`momo-op ${momoOperator === op ? 'active' : ''}`}
+                              onClick={() => setMomoOperator(op)}
+                            >
+                              {op}
+                            </button>
+                          ))}
                         </div>
                         <div className="field">
-                          <label>Numéro mobile</label>
+                          <label>Numéro {momoOperator}</label>
                           <input defaultValue="+225 07 00 00 00 00" />
                         </div>
                       </div>
                     )}
                     {opt.id === 'x3' && (
                       <p className="hint">
-                        3 mensualités sans frais de <b>{formatEuro(totals.total / 3)}</b>.
+                        3 mensualités sans frais de <b>{formatFcfa(totals.total / 3)}</b>.
                       </p>
                     )}
                   </div>
@@ -341,7 +386,7 @@ export function CheckoutClient({ products }: { products: Product[] }) {
                     <small style={{ color: brand.color }}>{brand.name}</small>{' '}
                     <small className="muted">· {item.label}</small>
                   </div>
-                  <span>{formatEuro(item.price * item.qty)}</span>
+                  <span>{formatFcfa(item.price * item.qty)}</span>
                 </div>
               );
             })}
@@ -349,27 +394,29 @@ export function CheckoutClient({ products }: { products: Product[] }) {
 
           <div className="sum-row">
             <span>Sous-total ({totals.count})</span>
-            <span>{formatEuro(totals.sub)}</span>
+            <span>{formatFcfa(totals.sub)}</span>
           </div>
           {totals.look > 0 && (
             <div className="sum-row disc">
-              <span>✦ Remise look complet (−10 %)</span>
-              <span>−{formatEuro(totals.look)}</span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                <Sparkles size={13} /> Remise look complet (−10 %)
+              </span>
+              <span>−{formatFcfa(totals.look)}</span>
             </div>
           )}
           {totals.promo > 0 && (
             <div className="sum-row disc">
               <span>Code BIENVENUE</span>
-              <span>−{formatEuro(totals.promo)}</span>
+              <span>−{formatFcfa(totals.promo)}</span>
             </div>
           )}
           <div className="sum-row">
             <span>Livraison</span>
-            <span>{totals.ship ? formatEuro(totals.ship) : 'Offerte'}</span>
+            <span>{totals.ship ? formatFcfa(totals.ship) : 'Offerte'}</span>
           </div>
           <div className="sum-row sum-total">
             <span>Total TTC</span>
-            <span>{formatEuro(totals.total)}</span>
+            <span>{formatFcfa(totals.total)}</span>
           </div>
 
           <button
@@ -380,7 +427,7 @@ export function CheckoutClient({ products }: { products: Product[] }) {
             style={{ marginTop: 18 }}
           >
             <ShieldCheck size={17} />
-            {submitting ? 'Traitement…' : `Payer ${formatEuro(totals.total)}`}
+            {submitting ? 'Traitement…' : `Payer ${formatFcfa(totals.total)}`}
           </button>
           <div className="secure">
             Un seul paiement pour {totals.brands.length} marque

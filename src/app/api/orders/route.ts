@@ -117,7 +117,7 @@ export async function POST(request: NextRequest) {
     };
 
     db.orders.unshift(order);
-    db.loyaltyPoints += Math.floor(order.total);
+    db.loyaltyPoints += Math.floor(order.total / 100);
     return order;
   });
 

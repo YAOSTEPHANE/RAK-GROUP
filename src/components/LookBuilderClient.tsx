@@ -8,38 +8,62 @@ import { useMarketplace } from '@/components/MarketplaceContext';
 import { BRANDS, LOOK_PRESETS } from '@/data/seed';
 import {
   defaultSelection,
-  formatEuro,
+  formatFcfa,
   hasPriceRange,
   priceFrom,
   unitPrice,
   variantLabel,
 } from '@/lib/pricing';
-import type { BrandId, Product } from '@/lib/types';
+import type { BrandId, Product, VariantSelection } from '@/lib/types';
 
-export function LookBuilderClient({ products }: { products: Product[] }) {
+export function LookBuilderClient({
+  products,
+  initialPreset,
+}: {
+  products: Product[];
+  initialPreset?: string;
+}) {
   const router = useRouter();
   const { addToCart, notify, openSizeGuide } = useMarketplace();
+  const byId = new Map(products.map((p) => [p.id, p]));
+
+  const validPreset =
+    initialPreset && initialPreset in LOOK_PRESETS
+      ? LOOK_PRESETS[initialPreset as keyof typeof LOOK_PRESETS]
+      : null;
+
   const [selected, setSelected] = useState<Record<BrandId, string | null>>({
-    hair: null,
-    essence: null,
-    sandale: null,
+    hair: validPreset ? validPreset.hair : null,
+    essence: validPreset ? validPreset.essence : null,
+    sandale: validPreset ? validPreset.sandale : null,
   });
   const [size, setSize] = useState(38);
+  const [essenceVarIdx, setEssenceVarIdx] = useState(0);
+  const [hairLenIdx, setHairLenIdx] = useState(0);
 
-  const byId = new Map(products.map((p) => [p.id, p]));
   const steps: Array<{ b: BrandId; title: string }> = [
     { b: 'hair', title: 'Votre coiffure' },
     { b: 'essence', title: 'Votre parfum' },
     { b: 'sandale', title: 'Vos chaussures' },
   ];
 
-  const pickedProducts = steps.map((s) => (selected[s.b] ? byId.get(selected[s.b]!) : null)).filter((p): p is Product => Boolean(p));
+  function selectionFor(p: Product): VariantSelection {
+    const base = defaultSelection(p, size);
+    if (p.brand === 'essence' && p.variants) {
+      return { ...base, v: Math.min(essenceVarIdx, p.variants.length - 1) };
+    }
+    if (p.brand === 'hair' && p.lengths) {
+      return { ...base, len: Math.min(hairLenIdx, p.lengths.length - 1) };
+    }
+    return base;
+  }
 
-  const subTotal = pickedProducts.reduce((sum, p) => {
-    const sel = defaultSelection(p, size);
-    return sum + unitPrice(p, sel);
-  }, 0);
-  const discount = pickedProducts.length === 3 ? Math.round(subTotal * 10) / 100 : 0;
+  const pickedProducts = steps
+    .map((s) => (selected[s.b] ? byId.get(selected[s.b]!) : null))
+    .filter((p): p is Product => Boolean(p));
+
+  const subTotal = pickedProducts.reduce((sum, p) => sum + unitPrice(p, selectionFor(p)), 0);
+  const discount = pickedProducts.length === 3 ? Math.round(subTotal * 0.1) : 0;
 
   function applyPreset(key: keyof typeof LOOK_PRESETS) {
     const preset = LOOK_PRESETS[key];
@@ -48,18 +72,20 @@ export function LookBuilderClient({ products }: { products: Product[] }) {
       essence: preset.essence,
       sandale: preset.sandale,
     });
+    setEssenceVarIdx(0);
+    setHairLenIdx(0);
     const shoe = byId.get(preset.sandale);
     if (shoe?.out?.includes(size)) {
       const avail = shoe.sizes?.find((z) => !shoe.out?.includes(z));
       if (avail) setSize(avail);
     }
-    notify(`Look ${preset.name} sélectionné ✦`);
+    notify(`Look ${preset.name} sélectionné`);
   }
 
   function handleAddLook() {
     if (!pickedProducts.length) return;
     for (const p of pickedProducts) {
-      const sel = defaultSelection(p, size);
+      const sel = selectionFor(p);
       const label = variantLabel(p, sel);
       addToCart(
         {
@@ -74,23 +100,47 @@ export function LookBuilderClient({ products }: { products: Product[] }) {
     }
     notify(
       pickedProducts.length === 3
-        ? '✦ Look complet ajouté : −10 % appliqués'
+        ? 'Look complet ajouté : −10 % appliqués'
         : 'Look ajouté au panier'
     );
     router.push('/panier');
   }
 
+  const chosenHair = selected.hair ? byId.get(selected.hair) : null;
+  const chosenEssence = selected.essence ? byId.get(selected.essence) : null;
   const chosenShoe = selected.sandale ? byId.get(selected.sandale) : null;
 
   return (
     <div className="container">
       <div className="page-title">
-        <div className="eyebrow">✦ De la tête aux pieds</div>
+        <div className="eyebrow" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <Sparkles size={12} /> De la tête aux pieds
+        </div>
         <h1>Composer mon look</h1>
         <p className="muted" style={{ marginTop: 8 }}>
           Choisissez une pièce dans chaque univers. Votre look complet bénéficie de −10 % et part en
           une seule commande.
         </p>
+      </div>
+
+      <div className="look-meter" style={{ marginBottom: 24 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13.5, flexWrap: 'wrap', gap: 10 }}>
+          <span>
+            Progression : <b>{pickedProducts.length}/3 univers</b> sélectionnés
+          </span>
+          <span style={{ color: pickedProducts.length === 3 ? 'var(--sandale)' : 'var(--muted)', fontWeight: 500, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+            {pickedProducts.length === 3 ? (
+              <>
+                <Sparkles size={13} /> Remise look débloquée (−{formatFcfa(discount)})
+              </>
+            ) : (
+              `Encore ${3 - pickedProducts.length} pièce(s) pour −10 %`
+            )}
+          </span>
+        </div>
+        <div className="progress" style={{ marginBottom: 0 }}>
+          <i style={{ width: `${(pickedProducts.length / 3) * 100}%` }} />
+        </div>
       </div>
 
       <div className="presets">
@@ -131,12 +181,14 @@ export function LookBuilderClient({ products }: { products: Product[] }) {
                         key={p.id}
                         type="button"
                         className={`look-opt ${active ? 'active' : ''}`}
-                        onClick={() =>
+                        onClick={() => {
+                          if (st.b === 'essence') setEssenceVarIdx(0);
+                          if (st.b === 'hair') setHairLenIdx(0);
                           setSelected((prev) => ({
                             ...prev,
                             [st.b]: prev[st.b] === p.id ? null : p.id,
-                          }))
-                        }
+                          }));
+                        }}
                       >
                         <div
                           className="a"
@@ -147,12 +199,60 @@ export function LookBuilderClient({ products }: { products: Product[] }) {
                         <div className="b">
                           <b>{p.name}</b>
                           {hasPriceRange(p) ? 'dès ' : ''}
-                          {formatEuro(priceFrom(p))}
+                          {formatFcfa(priceFrom(p))}
                         </div>
                       </button>
                     );
                   })}
                 </div>
+
+                {st.b === 'hair' && chosenHair?.lengths && (
+                  <>
+                    <div className="opt-label">
+                      <span>Longueur sélectionnée</span>
+                      <span className="muted">
+                        {chosenHair.lengths[Math.min(hairLenIdx, chosenHair.lengths.length - 1)]}&quot;
+                      </span>
+                    </div>
+                    <div className="opts">
+                      {chosenHair.lengths.map((len, i) => (
+                        <button
+                          key={len}
+                          type="button"
+                          className={`opt ${hairLenIdx === i ? 'active' : ''}`}
+                          onClick={() => setHairLenIdx(i)}
+                        >
+                          {len}&quot;
+                          <small>{Math.round(len * 2.54)} cm</small>
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+
+                {st.b === 'essence' && chosenEssence?.variants && chosenEssence.variants.length > 1 && (
+                  <>
+                    <div className="opt-label">
+                      <span>Contenance sélectionnée</span>
+                      <span className="muted">
+                        {chosenEssence.variants[Math.min(essenceVarIdx, chosenEssence.variants.length - 1)].l}
+                      </span>
+                    </div>
+                    <div className="opts">
+                      {chosenEssence.variants.map((v, i) => (
+                        <button
+                          key={v.l}
+                          type="button"
+                          className={`opt ${essenceVarIdx === i ? 'active' : ''}`}
+                          onClick={() => setEssenceVarIdx(i)}
+                        >
+                          {v.l}
+                          <small>{formatFcfa(v.p)}</small>
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
 
                 {st.b === 'sandale' && chosenShoe?.sizes && (
                   <>
@@ -193,7 +293,7 @@ export function LookBuilderClient({ products }: { products: Product[] }) {
             const brand = BRANDS[st.b];
             const p = selected[st.b] ? byId.get(selected[st.b]!) : null;
             const bg = p ? p.bg ?? brand.bg : null;
-            const sel = p ? defaultSelection(p, size) : null;
+            const sel = p ? selectionFor(p) : null;
             return (
               <div key={st.b} className="slot">
                 <div
@@ -224,7 +324,7 @@ export function LookBuilderClient({ products }: { products: Product[] }) {
                     </>
                   )}
                 </div>
-                <span>{p && sel ? formatEuro(unitPrice(p, sel)) : '—'}</span>
+                <span>{p && sel ? formatFcfa(unitPrice(p, sel)) : '—'}</span>
               </div>
             );
           })}
@@ -232,19 +332,21 @@ export function LookBuilderClient({ products }: { products: Product[] }) {
           <div style={{ marginTop: 14 }}>
             <div className="sum-row">
               <span>Sous-total</span>
-              <span>{formatEuro(subTotal)}</span>
+              <span>{formatFcfa(subTotal)}</span>
             </div>
             <div className="sum-row disc">
-              <span>✦ Remise look complet</span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                <Sparkles size={13} /> Remise look complet
+              </span>
               <span>
                 {discount
-                  ? `−${formatEuro(discount)}`
+                  ? `−${formatFcfa(discount)}`
                   : `${3 - pickedProducts.length} pièce${3 - pickedProducts.length > 1 ? 's' : ''} manquante${3 - pickedProducts.length > 1 ? 's' : ''}`}
               </span>
             </div>
             <div className="sum-row sum-total">
               <span>Total du look</span>
-              <span>{formatEuro(subTotal - discount)}</span>
+              <span>{formatFcfa(subTotal - discount)}</span>
             </div>
           </div>
 

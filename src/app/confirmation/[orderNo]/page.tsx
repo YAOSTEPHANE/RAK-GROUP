@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Check } from 'lucide-react';
 import { BRANDS } from '@/data/seed';
-import { formatEuro } from '@/lib/pricing';
+import { formatFcfa } from '@/lib/pricing';
 import { readDb } from '@/lib/store';
 
 export const dynamic = 'force-dynamic';
@@ -27,7 +27,7 @@ export default async function ConfirmationPage({
       <div className="eyebrow">Commande {order.no}</div>
       <h1 style={{ marginTop: 10 }}>Merci {order.customerName}, votre commande est confirmée !</h1>
       <p className="muted" style={{ marginTop: 14 }}>
-        Un seul paiement de <b style={{ color: 'var(--ink)' }}>{formatEuro(order.total)}</b> (
+        Un seul paiement de <b style={{ color: 'var(--ink)' }}>{formatFcfa(order.total)}</b> (
         {order.pay}) pour vos articles {brandNames}.
       </p>
 
@@ -57,8 +57,8 @@ export default async function ConfirmationPage({
               <i style={{ background: BRANDS[b.brand].color }} />
               <span>{BRANDS[b.brand].name}</span>
               <span>
-                {formatEuro(b.net)}
-                {b.discountShare > 0 ? ` (brut ${formatEuro(b.gross)})` : ''}
+                {formatFcfa(b.net)}
+                {b.discountShare > 0 ? ` (brut ${formatFcfa(b.gross)})` : ''}
               </span>
             </div>
           ))}

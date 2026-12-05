@@ -20,6 +20,7 @@ import {
   ShoppingBag,
   Sparkles,
   Trash2,
+  Truck,
   User,
   X,
 } from 'lucide-react';
@@ -27,7 +28,7 @@ import { BRANDS, BRAND_ORDER, LOOK_PRESETS } from '@/data/seed';
 import {
   FREE_SHIPPING_THRESHOLD,
   calculateTotals,
-  formatEuro,
+  formatFcfa,
   hasPriceRange,
   priceFrom,
 } from '@/lib/pricing';
@@ -58,6 +59,9 @@ export function PublicHeader({ products }: { products: Product[] }) {
   const {
     cart,
     favs,
+    cartOpen,
+    openCartDrawer,
+    closeCartDrawer,
     updateQty,
     removeFromCart,
     openSizeGuide,
@@ -67,7 +71,6 @@ export function PublicHeader({ products }: { products: Product[] }) {
   const [scrolled, setScrolled] = useState(false);
   const [activeMega, setActiveMega] = useState<MegaKey>(null);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [cartOpen, setCartOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [mobileBrand, setMobileBrand] = useState<BrandId | null>('essence');
   const [query, setQuery] = useState('');
@@ -85,9 +88,9 @@ export function PublicHeader({ products }: { products: Product[] }) {
   useEffect(() => {
     setActiveMega(null);
     setSearchOpen(false);
-    setCartOpen(false);
+    closeCartDrawer();
     setMobileOpen(false);
-  }, [pathname]);
+  }, [pathname, closeCartDrawer]);
 
   // Scroll glassmorphism state
   useEffect(() => {
@@ -103,19 +106,19 @@ export function PublicHeader({ products }: { products: Product[] }) {
       if (e.key === 'Escape') {
         setActiveMega(null);
         setSearchOpen(false);
-        setCartOpen(false);
+        closeCartDrawer();
         setMobileOpen(false);
       }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setActiveMega(null);
-        setCartOpen(false);
+        closeCartDrawer();
         setSearchOpen(true);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [closeCartDrawer]);
 
   useEffect(() => {
     if (searchOpen) {
@@ -172,7 +175,7 @@ export function PublicHeader({ products }: { products: Product[] }) {
           <span className="ux-topbar-left">
             <Sparkles size={13} color="#C9A56A" />
             <span>
-              Livraison offerte dès <b>60 €</b> · <b>−10 %</b> sur votre look complet (3 univers)
+              Livraison offerte dès <b>40 000 FCFA</b> · <b>−10 %</b> sur votre look complet (3 univers)
             </span>
           </span>
           <div className="ux-topbar-links">
@@ -298,7 +301,7 @@ export function PublicHeader({ products }: { products: Product[] }) {
               className="ux-cart-btn"
               onClick={() => {
                 setActiveMega(null);
-                setCartOpen(true);
+                openCartDrawer();
               }}
               aria-label="Ouvrir mon panier"
             >
@@ -336,8 +339,8 @@ export function PublicHeader({ products }: { products: Product[] }) {
               {activeMega === 'look' && (
                 <div className="ux-mega-look">
                   <div className="ux-mega-col">
-                    <span className="eyebrow" style={{ color: 'var(--gold)' }}>
-                      ✦ Parcours guidé en 3 étapes
+                    <span className="eyebrow" style={{ color: 'var(--gold)', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                      <Sparkles size={12} /> Parcours guidé en 3 étapes
                     </span>
                     <h3 className="ux-mega-title">Votre allure, de la tête aux pieds</h3>
                     <p className="muted" style={{ fontSize: 14, marginBottom: 18 }}>
@@ -360,7 +363,7 @@ export function PublicHeader({ products }: { products: Product[] }) {
                         return (
                           <Link
                             key={key}
-                            href="/look"
+                            href={`/look?preset=${key}`}
                             className="ux-preset-card"
                             onClick={() => setActiveMega(null)}
                           >
@@ -527,7 +530,7 @@ export function PublicHeader({ products }: { products: Product[] }) {
                             <b>{p.name}</b>
                             <span>
                               {hasPriceRange(p) ? 'dès ' : ''}
-                              {formatEuro(priceFrom(p))}
+                              {formatFcfa(priceFrom(p))}
                             </span>
                           </div>
                         </Link>
@@ -547,7 +550,7 @@ export function PublicHeader({ products }: { products: Product[] }) {
 
       {/* Slide-Over Mini-Cart Drawer */}
       {cartOpen && (
-        <div className="ux-drawer-backdrop" onClick={() => setCartOpen(false)}>
+        <div className="ux-drawer-backdrop" onClick={closeCartDrawer}>
           <aside
             className="ux-drawer ux-drawer-right"
             role="dialog"
@@ -563,7 +566,7 @@ export function PublicHeader({ products }: { products: Product[] }) {
               <button
                 type="button"
                 className="ux-icon-btn"
-                onClick={() => setCartOpen(false)}
+                onClick={closeCartDrawer}
                 aria-label="Fermer le panier"
               >
                 <X size={20} />
@@ -590,13 +593,19 @@ export function PublicHeader({ products }: { products: Product[] }) {
                       <b>−10 % sur tout votre look</b>.
                     </>
                   ) : (
-                    <>✦ Look complet débloqué : −10 % appliqués !</>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                      <Sparkles size={13} color="#B08D57" /> Look complet débloqué : −10 % appliqués !
+                    </span>
                   )}
                 </p>
                 <div style={{ marginTop: 10, fontSize: 12 }}>
-                  {freeShipRemain > 0
-                    ? `Plus que ${formatEuro(freeShipRemain)} pour la livraison offerte`
-                    : '🎉 Livraison offerte débloquée'}
+                  {freeShipRemain > 0 ? (
+                    `Plus que ${formatFcfa(freeShipRemain)} pour la livraison offerte`
+                  ) : (
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                      <Truck size={13} color="#2F6B5E" /> Livraison offerte débloquée
+                    </span>
+                  )}
                   <div className="progress" style={{ marginBottom: 0 }}>
                     <i
                       style={{
@@ -619,7 +628,7 @@ export function PublicHeader({ products }: { products: Product[] }) {
                   <Link
                     href="/look"
                     className="btn btn-dark"
-                    onClick={() => setCartOpen(false)}
+                    onClick={closeCartDrawer}
                   >
                     Composer mon look
                   </Link>
@@ -636,7 +645,7 @@ export function PublicHeader({ products }: { products: Product[] }) {
                         href={`/produits/${p.id}`}
                         className="ux-drawer-thumb"
                         style={{ background: `linear-gradient(160deg, ${bg[0]}, ${bg[1]})` }}
-                        onClick={() => setCartOpen(false)}
+                        onClick={closeCartDrawer}
                       >
                         <ProductArt product={p} size="76%" />
                       </Link>
@@ -666,7 +675,7 @@ export function PublicHeader({ products }: { products: Product[] }) {
                               <Plus size={12} />
                             </button>
                           </div>
-                          <b>{formatEuro(item.price * item.qty)}</b>
+                          <b>{formatFcfa(item.price * item.qty)}</b>
                           <button
                             type="button"
                             className="muted"
@@ -687,30 +696,32 @@ export function PublicHeader({ products }: { products: Product[] }) {
               <div className="ux-drawer-foot">
                 <div className="sum-row">
                   <span>Sous-total</span>
-                  <span>{formatEuro(totals.sub)}</span>
+                  <span>{formatFcfa(totals.sub)}</span>
                 </div>
                 {totals.look > 0 && (
                   <div className="sum-row disc">
-                    <span>✦ Remise look complet (−10 %)</span>
-                    <span>−{formatEuro(totals.look)}</span>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                      <Sparkles size={12} /> Remise look complet (−10 %)
+                    </span>
+                    <span>−{formatFcfa(totals.look)}</span>
                   </div>
                 )}
                 <div className="sum-row sum-total" style={{ marginTop: 6, paddingTop: 10 }}>
                   <span>Total estimé</span>
-                  <span>{formatEuro(totals.total)}</span>
+                  <span>{formatFcfa(totals.total)}</span>
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 14 }}>
                   <Link
                     href="/panier"
                     className="btn btn-outline"
-                    onClick={() => setCartOpen(false)}
+                    onClick={closeCartDrawer}
                   >
                     Voir le panier
                   </Link>
                   <Link
                     href="/commande"
                     className="btn btn-dark"
-                    onClick={() => setCartOpen(false)}
+                    onClick={closeCartDrawer}
                   >
                     Payer
                   </Link>
@@ -770,7 +781,7 @@ export function PublicHeader({ products }: { products: Product[] }) {
                 onClick={() => setMobileOpen(false)}
               >
                 <div>
-                  <span>✦ EXPÉRIENCE SIGNATURE</span>
+                  <span>EXPÉRIENCE SIGNATURE</span>
                   <b>Composer mon look (−10 %)</b>
                 </div>
                 <ArrowRight size={18} />
@@ -986,7 +997,7 @@ function BrandMegaContent({
                   <small className="muted">{p.sub}</small>
                   <span>
                     {hasPriceRange(p) ? 'dès ' : ''}
-                    {formatEuro(priceFrom(p))}
+                    {formatFcfa(priceFrom(p))}
                   </span>
                 </div>
               </Link>

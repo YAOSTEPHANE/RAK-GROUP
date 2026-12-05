@@ -2,12 +2,12 @@
 
 import { useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { Box, Heart, MapPin, MessageCircle, RefreshCw, Sparkles } from 'lucide-react';
+import { Box, Crown, Heart, MapPin, MessageCircle, RefreshCw, Sparkles } from 'lucide-react';
 import { ProductArt } from '@/components/ProductArt';
 import { ProductCard } from '@/components/ProductCard';
 import { useMarketplace } from '@/components/MarketplaceContext';
 import { BRANDS, BRAND_ORDER } from '@/data/seed';
-import { formatEuro } from '@/lib/pricing';
+import { formatFcfa } from '@/lib/pricing';
 import type {
   BeautyProfile,
   CustomerAddress,
@@ -64,7 +64,7 @@ export function AccountClient({
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ beautyProfile: profile }),
     });
-    if (res.ok) notify('Profil beauté enregistré ✦');
+    if (res.ok) notify('Profil beauté enregistré.');
   }
 
   async function createTicket(e: React.FormEvent) {
@@ -118,7 +118,9 @@ export function AccountClient({
           <div className="acc-user">
             <div className="avatar">MK</div>
             <b style={{ fontSize: 22, display: 'block' }}>Bonjour Mireille</b>
-            <small style={{ color: 'var(--gold2)' }}>✦ Membre Or · {loyaltyPoints} points</small>
+            <small style={{ color: 'var(--gold2)', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+              <Crown size={12} /> Membre Or · {loyaltyPoints} points
+            </small>
           </div>
           <nav className="acc-nav">
             {navTabs.map((t) => (
@@ -147,7 +149,7 @@ export function AccountClient({
                   </span>
                 </div>
                 <div style={{ flex: 1 }}>
-                  <b>Membre Or</b> · 1 € dépensé = 1 point sur les trois marques
+                  <b>Membre Or</b> · 1 000 FCFA dépensés = 10 points sur les trois marques
                   <div className="progress" style={{ background: 'rgba(255,255,255,0.15)' }}>
                     <i
                       style={{
@@ -194,7 +196,7 @@ export function AccountClient({
                         Total payé en 1 fois
                       </span>
                       <br />
-                      <b style={{ fontSize: 18, fontWeight: 500 }}>{formatEuro(o.total)}</b>
+                      <b style={{ fontSize: 18, fontWeight: 500 }}>{formatFcfa(o.total)}</b>
                     </div>
                   </div>
 

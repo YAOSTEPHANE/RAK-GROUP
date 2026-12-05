@@ -56,18 +56,18 @@ export async function POST(request: NextRequest) {
       reviews: 0,
       stock: Number(body.stock ?? 20),
       desc: body.desc || 'Nouvelle création Rak Group.',
-      price: body.brand === 'sandale' ? Number(body.price ?? 59) : undefined,
+      price: body.brand === 'sandale' ? Number(body.price ?? 39000) : undefined,
       sizes: body.brand === 'sandale' ? [36, 37, 38, 39, 40, 41, 42] : undefined,
       out: body.brand === 'sandale' ? [] : undefined,
       variants:
         body.brand === 'essence'
-          ? [{ l: '50 ml', p: Number(body.price ?? 49) }]
+          ? [{ l: '50 ml', p: Number(body.price ?? 32000) }]
           : undefined,
       lengths: body.brand === 'hair' ? [16, 20, 24] : undefined,
       opt2: body.brand === 'hair' ? { label: 'Densité', values: ['150 %', '180 %'] } : undefined,
-      base: body.brand === 'hair' ? Number(body.price ?? 149) : undefined,
-      li: body.brand === 'hair' ? 25 : undefined,
-      di: body.brand === 'hair' ? 20 : undefined,
+      base: body.brand === 'hair' ? Number(body.price ?? 95000) : undefined,
+      li: body.brand === 'hair' ? 15000 : undefined,
+      di: body.brand === 'hair' ? 12000 : undefined,
       family: body.family,
       texture: body.texture,
       material: body.material,

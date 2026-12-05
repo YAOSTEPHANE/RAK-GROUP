@@ -1,11 +1,22 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Box, Gift, MessageCircle, RefreshCw, Ruler, ShieldCheck, Sparkles, Star } from 'lucide-react';
+import {
+  Box,
+  Gift,
+  MessageCircle,
+  RefreshCw,
+  Ruler,
+  ShieldCheck,
+  SlidersHorizontal,
+  Sparkles,
+  Star,
+  X,
+} from 'lucide-react';
 import { ProductArt } from '@/components/ProductArt';
 import { ProductCard } from '@/components/ProductCard';
 import { useMarketplace } from '@/components/MarketplaceContext';
-import { priceFrom } from '@/lib/pricing';
+import { formatFcfa, priceFrom } from '@/lib/pricing';
 import type { Brand, BrandId, Product } from '@/lib/types';
 
 const ATTR_CONFIG: Record<
@@ -65,8 +76,9 @@ export function BrandCatalogClient({
     initialCategory && brand.cats.includes(initialCategory) ? [initialCategory] : []
   );
   const [attrs, setAttrs] = useState<string[]>([]);
-  const [maxPrice, setMaxPrice] = useState(300);
+  const [maxPrice, setMaxPrice] = useState(200000);
   const [sort, setSort] = useState('pop');
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   useEffect(() => {
     setCats(initialCategory && brand.cats.includes(initialCategory) ? [initialCategory] : []);
@@ -148,7 +160,7 @@ export function BrandCatalogClient({
       </div>
 
       <div className="container shop">
-        <aside className="filters">
+        <aside className={`filters ${mobileFiltersOpen ? '' : 'mobile-hidden'}`}>
           <h3>Filtrer</h3>
           <div className="filter-group">
             <h4>Catégorie</h4>
@@ -201,12 +213,12 @@ export function BrandCatalogClient({
           </div>
 
           <div className="filter-group">
-            <h4>Prix maximum : {maxPrice} €</h4>
+            <h4>Prix maximum : {formatFcfa(maxPrice)}</h4>
             <input
               type="range"
-              min={15}
-              max={300}
-              step={5}
+              min={10000}
+              max={200000}
+              step={5000}
               value={maxPrice}
               onChange={(e) => setMaxPrice(Number(e.target.value))}
               style={{ width: '100%', accentColor: 'var(--ink)' }}
@@ -220,7 +232,7 @@ export function BrandCatalogClient({
               onClick={() => {
                 setCats([]);
                 setAttrs([]);
-                setMaxPrice(300);
+                setMaxPrice(200000);
               }}
             >
               Réinitialiser les filtres
@@ -229,6 +241,49 @@ export function BrandCatalogClient({
         </aside>
 
         <div>
+          <button
+            type="button"
+            className="btn btn-outline mobile-filter-toggle"
+            onClick={() => setMobileFiltersOpen((v) => !v)}
+          >
+            <SlidersHorizontal size={16} />
+            {mobileFiltersOpen ? 'Masquer les filtres' : 'Filtrer le catalogue'}
+          </button>
+
+          {(cats.length > 0 || attrs.length > 0 || maxPrice < 200000) && (
+            <div className="active-filters">
+              {cats.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  className="active-filter-chip"
+                  onClick={() => toggle(cats, setCats, c)}
+                >
+                  {c} <X size={13} />
+                </button>
+              ))}
+              {attrs.map((a) => (
+                <button
+                  key={a}
+                  type="button"
+                  className="active-filter-chip"
+                  onClick={() => toggle(attrs, setAttrs, a)}
+                >
+                  {a} <X size={13} />
+                </button>
+              ))}
+              {maxPrice < 200000 && (
+                <button
+                  type="button"
+                  className="active-filter-chip"
+                  onClick={() => setMaxPrice(200000)}
+                >
+                  Max {formatFcfa(maxPrice)} <X size={13} />
+                </button>
+              )}
+            </div>
+          )}
+
           <div className="toolbar">
             <span>
               {filtered.length} produit{filtered.length > 1 ? 's' : ''}
@@ -255,7 +310,7 @@ export function BrandCatalogClient({
                   onClick={() => {
                     setCats([]);
                     setAttrs([]);
-                    setMaxPrice(300);
+                    setMaxPrice(200000);
                   }}
                 >
                   Réinitialiser les filtres

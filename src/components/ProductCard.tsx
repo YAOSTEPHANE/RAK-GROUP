@@ -1,12 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { Heart } from 'lucide-react';
+import { Eye, Heart, ShoppingBag } from 'lucide-react';
 import { BRANDS } from '@/data/seed';
 import {
   defaultSelection,
-  formatEuro,
+  formatFcfa,
   hasPriceRange,
   priceFrom,
   unitPrice,
@@ -15,10 +14,10 @@ import {
 import type { Product } from '@/lib/types';
 import { useMarketplace } from './MarketplaceContext';
 import { ProductArt } from './ProductArt';
+import { RatingStars } from './RatingStars';
 
 export function ProductCard({ product }: { product: Product }) {
-  const router = useRouter();
-  const { favs, toggleFav, addToCart, notify } = useMarketplace();
+  const { favs, toggleFav, addToCart, openQuickView } = useMarketplace();
   const brand = BRANDS[product.brand];
   const bg = product.bg ?? brand.bg;
   const isFav = favs.includes(product.id);
@@ -26,9 +25,8 @@ export function ProductCard({ product }: { product: Product }) {
   function handleQuickAdd(e: React.MouseEvent) {
     e.preventDefault();
     e.stopPropagation();
-    if (product.sizes) {
-      router.push(`/produits/${product.id}`);
-      notify('Choisissez votre pointure pour ajouter ce modèle.');
+    if (product.sizes || hasPriceRange(product)) {
+      openQuickView(product);
       return;
     }
     const sel = defaultSelection(product);
@@ -42,6 +40,12 @@ export function ProductCard({ product }: { product: Product }) {
     });
   }
 
+  function handleOpenQuickView(e: React.MouseEvent) {
+    e.preventDefault();
+    e.stopPropagation();
+    openQuickView(product);
+  }
+
   function metaLine(): string {
     if (product.brand === 'essence') return `${product.sub} · ${product.family ?? ''}`;
     if (product.lengths && product.opt2) {
@@ -51,10 +55,12 @@ export function ProductCard({ product }: { product: Product }) {
     return `${product.sub} · ${product.sizes?.[0]}–${product.sizes?.[product.sizes.length - 1]}`;
   }
 
-  const stars = '★★★★★'.slice(0, Math.round(product.rating)) + '☆☆☆☆☆'.slice(0, 5 - Math.round(product.rating));
-
   return (
-    <Link href={`/produits/${product.id}`} className="card">
+    <Link
+      href={`/produits/${product.id}`}
+      className="card"
+      style={{ '--card-accent': brand.color } as React.CSSProperties}
+    >
       <div
         className="card-art"
         style={{ background: `linear-gradient(160deg, ${bg[0]}, ${bg[1]})` }}
@@ -74,7 +80,31 @@ export function ProductCard({ product }: { product: Product }) {
         >
           <Heart size={17} fill={isFav ? 'currentColor' : 'none'} />
         </button>
+
         <ProductArt product={product} />
+
+        {product.limited && (
+          <span className="card-limited-pill">Plus que {product.limited.left} paires</span>
+        )}
+
+        <div className="card-overlay-actions">
+          <button
+            type="button"
+            className="card-action-btn"
+            onClick={handleOpenQuickView}
+            aria-label={`Aperçu rapide ${product.name}`}
+          >
+            <Eye size={14} /> Aperçu
+          </button>
+          <button
+            type="button"
+            className="card-action-btn"
+            onClick={handleQuickAdd}
+            aria-label={`Ajouter ${product.name}`}
+          >
+            <ShoppingBag size={14} /> Ajouter
+          </button>
+        </div>
       </div>
 
       <div className="card-body">
@@ -83,14 +113,17 @@ export function ProductCard({ product }: { product: Product }) {
         </span>
         <h3 className="card-name">{product.name}</h3>
         <span className="card-meta">{metaLine()}</span>
-        <span className="card-meta">
-          <span className="stars">{stars}</span> {product.rating.toString().replace('.', ',')} ({product.reviews})
+        <span className="card-meta" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <RatingStars rating={product.rating} size={12} />
+          <span>
+            {product.rating.toString().replace('.', ',')} ({product.reviews})
+          </span>
         </span>
         <div className="card-foot">
           <span className="price">
             {hasPriceRange(product) && <small>dès </small>}
-            {formatEuro(priceFrom(product))}
-            {product.old && <s>{formatEuro(product.old)}</s>}
+            {formatFcfa(priceFrom(product))}
+            {product.old && <s>{formatFcfa(product.old)}</s>}
           </span>
           <button
             type="button"

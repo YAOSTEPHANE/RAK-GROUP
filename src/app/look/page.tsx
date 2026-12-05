@@ -3,7 +3,12 @@ import { readDb } from '@/lib/store';
 
 export const dynamic = 'force-dynamic';
 
-export default function LookPage() {
+export default async function LookPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ preset?: string }>;
+}) {
+  const { preset } = await searchParams;
   const db = readDb();
-  return <LookBuilderClient products={db.products} />;
+  return <LookBuilderClient products={db.products} initialPreset={preset} />;
 }

@@ -1,13 +1,24 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Heart, MessageCircle, RefreshCw, Ruler, ShieldCheck, ShoppingBag, Truck } from 'lucide-react';
+import {
+  Check,
+  Heart,
+  MessageCircle,
+  RefreshCw,
+  Ruler,
+  ShieldCheck,
+  ShoppingBag,
+  Sparkles,
+  Truck,
+} from 'lucide-react';
 import { ProductArt } from '@/components/ProductArt';
 import { ProductCard } from '@/components/ProductCard';
+import { RatingStars } from '@/components/RatingStars';
 import { useMarketplace } from '@/components/MarketplaceContext';
 import { BRANDS, REVIEWS_BY_BRAND } from '@/data/seed';
-import { formatEuro, unitPrice, variantLabel } from '@/lib/pricing';
+import { formatFcfa, unitPrice, variantLabel } from '@/lib/pricing';
 import type { Product, VariantSelection } from '@/lib/types';
 
 export function ProductDetailClient({
@@ -30,20 +41,38 @@ export function ProductDetailClient({
   const [thumb, setThumb] = useState(0);
   const [tab, setTab] = useState<'desc' | 'specs' | 'ship' | 'reviews'>('desc');
   const [sizeError, setSizeError] = useState('');
+  const [showStickyBar, setShowStickyBar] = useState(false);
+  const [userReviews, setUserReviews] = useState<Array<{ n: string; r: number; t: string }>>([]);
+  const [reviewForm, setReviewForm] = useState({ n: '', r: 5, t: '' });
+  const addRowRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = addRowRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const obs = new IntersectionObserver(
+      ([entry]) => setShowStickyBar(!entry.isIntersecting && entry.boundingClientRect.top < 0),
+      { threshold: 0 }
+    );
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
 
   const bg = product.bg ?? brand.bg;
   const transforms = [
-    'none',
-    'scale(1.18) rotate(-6deg)',
-    'scale(.88) rotate(5deg)',
-    'scale(1.35) translateY(8%)',
+    'scale(1)',
+    'scale(1.18)',
+    'scale(1.3)',
+    'scale(1.12)',
+  ];
+  const origins = [
+    'center center',
+    'center top',
+    'center bottom',
+    'left center',
   ];
   const angles = [160, 200, 120, 240];
   const currentPrice = unitPrice(product, sel);
   const isFav = favs.includes(product.id);
-  const stars =
-    '★★★★★'.slice(0, Math.round(product.rating)) +
-    '☆☆☆☆☆'.slice(0, 5 - Math.round(product.rating));
 
   function handleAdd() {
     if (product.sizes && !sel.size) {
@@ -77,7 +106,11 @@ export function ProductDetailClient({
             {product.badge && (
               <span className={`tag ${product.limited ? 'limited' : ''}`}>{product.badge}</span>
             )}
-            <ProductArt product={product} size="66%" transform={transforms[thumb]} />
+            <ProductArt
+              product={product}
+              transform={transforms[thumb]}
+              transformOrigin={origins[thumb]}
+            />
           </div>
           <div className="thumbs">
             {transforms.map((tf, i) => (
@@ -89,7 +122,7 @@ export function ProductDetailClient({
                 onClick={() => setThumb(i)}
                 aria-label={`Vue ${i + 1}`}
               >
-                <ProductArt product={product} size="62%" transform={tf} />
+                <ProductArt product={product} transform={tf} transformOrigin={origins[i]} />
               </button>
             ))}
           </div>
@@ -107,7 +140,7 @@ export function ProductDetailClient({
           <div className="pdp-sub">{product.sub}</div>
 
           <div className="rating-row">
-            <span className="stars">{stars}</span>
+            <RatingStars rating={product.rating} />
             <span>
               {product.rating.toString().replace('.', ',')} ·{' '}
               <button type="button" className="link" onClick={() => setTab('reviews')}>
@@ -117,10 +150,10 @@ export function ProductDetailClient({
           </div>
 
           <div className="pdp-price">
-            {formatEuro(currentPrice)}
-            {product.old && <s>{formatEuro(product.old)}</s>}
+            {formatFcfa(currentPrice)}
+            {product.old && <s>{formatFcfa(product.old)}</s>}
           </div>
-          <div className="tax">TTC · Livraison offerte dès 60 € · Stock : {product.stock} unités</div>
+          <div className="tax">TTC · Livraison offerte dès 40 000 FCFA · Stock : {product.stock} unités</div>
 
           {product.brand === 'essence' && product.notes && product.variants && (
             <>
@@ -152,6 +185,30 @@ export function ProductDetailClient({
                   {product.notes.base}
                 </div>
               </div>
+              <div className="pdp-gauges">
+                <div className="pdp-gauge">
+                  <span className="eyebrow">Tenue · {product.tenue}</span>
+                  <div className="pdp-gauge-dots">
+                    {[1, 2, 3, 4, 5].map((n) => (
+                      <i
+                        key={n}
+                        className={n <= (product.tenue?.includes('8') ? 5 : product.tenue?.includes('6') ? 4 : 3) ? 'on' : ''}
+                      />
+                    ))}
+                  </div>
+                </div>
+                <div className="pdp-gauge">
+                  <span className="eyebrow">Sillage · {product.sillage}</span>
+                  <div className="pdp-gauge-dots">
+                    {[1, 2, 3, 4, 5].map((n) => (
+                      <i
+                        key={n}
+                        className={n <= (product.sillage === 'Intense' ? 5 : product.sillage === 'Modéré' ? 4 : 3) ? 'on' : ''}
+                      />
+                    ))}
+                  </div>
+                </div>
+              </div>
               <div className="opt-label">
                 <span>{product.variants.length > 1 ? 'Contenance' : 'Format'}</span>
                 <span className="muted">{product.variants[sel.v].l}</span>
@@ -165,7 +222,7 @@ export function ProductDetailClient({
                     onClick={() => setSel((prev) => ({ ...prev, v: i }))}
                   >
                     {v.l}
-                    <small>{formatEuro(v.p)}</small>
+                    <small>{formatFcfa(v.p)}</small>
                   </button>
                 ))}
               </div>
@@ -197,7 +254,13 @@ export function ProductDetailClient({
                   <div className="opt-label">
                     <span>Longueur</span>
                     <span className="muted">
-                      {product.lengths[sel.len]}&quot; · {Math.round(product.lengths[sel.len] * 2.54)} cm
+                      {product.lengths[sel.len]}&quot; · {Math.round(product.lengths[sel.len] * 2.54)} cm (
+                      {product.lengths[sel.len] <= 14
+                        ? 'niveau épaules'
+                        : product.lengths[sel.len] <= 20
+                          ? 'milieu du dos'
+                          : 'bas du dos'}
+                      )
                     </span>
                   </div>
                   <div className="opts">
@@ -226,7 +289,7 @@ export function ProductDetailClient({
                         onClick={() => setSel((prev) => ({ ...prev, o2: i }))}
                       >
                         {val}
-                        <small>{i ? `+${formatEuro(i * (product.di ?? 0))}` : 'inclus'}</small>
+                        <small>{i ? `+${formatFcfa(i * (product.di ?? 0))}` : 'inclus'}</small>
                       </button>
                     ))}
                   </div>
@@ -257,7 +320,7 @@ export function ProductDetailClient({
                           onClick={() => setSel((prev) => ({ ...prev, v: i }))}
                         >
                           {v.l}
-                          <small>{formatEuro(v.p)}</small>
+                          <small>{formatFcfa(v.p)}</small>
                         </button>
                       ))}
                     </div>
@@ -346,13 +409,15 @@ export function ProductDetailClient({
                   );
                 })}
               </div>
-              <p className="hint">📏 {product.fit}. Pointure barrée = épuisée.</p>
+              <p className="hint" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <Ruler size={14} /> {product.fit}. Pointure barrée = épuisée.
+              </p>
             </>
           )}
 
           {sizeError && <div className="err">{sizeError}</div>}
 
-          <div className="add-row">
+          <div className="add-row" ref={addRowRef}>
             <div className="qty">
               <button type="button" onClick={() => setQty((q) => Math.max(1, q - 1))}>
                 −
@@ -363,7 +428,7 @@ export function ProductDetailClient({
               </button>
             </div>
             <button type="button" className="btn btn-dark" onClick={handleAdd}>
-              <ShoppingBag size={17} /> Ajouter · {formatEuro(currentPrice * qty)}
+              <ShoppingBag size={17} /> Ajouter · {formatFcfa(currentPrice * qty)}
             </button>
             <button
               type="button"
@@ -378,7 +443,7 @@ export function ProductDetailClient({
           <div className="assurances">
             <div>
               <Truck size={19} color="#B08D57" />
-              <span>Livraison offerte dès 60 €, même en mélangeant les trois marques</span>
+              <span>Livraison offerte dès 40 000 FCFA, même en mélangeant les trois marques</span>
             </div>
             <div>
               <RefreshCw size={19} color="#B08D57" />
@@ -388,6 +453,24 @@ export function ProductDetailClient({
               <ShieldCheck size={19} color="#B08D57" />
               <span>Paiement unique et sécurisé : carte, PayPal, Mobile Money, 3× sans frais</span>
             </div>
+          </div>
+
+          <div
+            className="advice"
+            style={{ background: 'linear-gradient(120deg, #1B1613, #3A2E26)', color: '#fff' }}
+          >
+            <span className="ic" style={{ color: '#B08D57' }}>
+              <Sparkles size={19} />
+            </span>
+            <div>
+              <b>Composez votre look complet (−10 %)</b>
+              <p style={{ color: '#E5D9CB' }}>
+                Associez coiffure, parfum et chaussures en une seule commande.
+              </p>
+            </div>
+            <Link href="/look" className="btn btn-gold">
+              Composer
+            </Link>
           </div>
 
           <div className="tabs">
@@ -461,15 +544,15 @@ export function ProductDetailClient({
                 <tbody>
                   <tr>
                     <td>Domicile</td>
-                    <td>2 à 3 jours ouvrés · 4,90 € (offerte dès 60 €)</td>
+                    <td>2 à 3 jours ouvrés · 3 000 FCFA (offerte dès 40 000 FCFA)</td>
                   </tr>
                   <tr>
                     <td>Express 24 h</td>
-                    <td>9,90 €</td>
+                    <td>6 500 FCFA</td>
                   </tr>
                   <tr>
                     <td>Point relais</td>
-                    <td>3 à 4 jours ouvrés · 3,90 € (offert dès 60 €)</td>
+                    <td>3 à 4 jours ouvrés · 2 500 FCFA (offert dès 40 000 FCFA)</td>
                   </tr>
                   <tr>
                     <td>Retrait en boutique</td>
@@ -482,14 +565,67 @@ export function ProductDetailClient({
                 </tbody>
               </table>
             )}
-            {tab === 'reviews' &&
-              REVIEWS_BY_BRAND[product.brand].map((r) => (
-                <div key={r.n} className="review">
-                  <span className="stars">{'★★★★★'.slice(0, r.r)}</span> <b>{r.n}</b>
-                  <span className="verified">✓ Achat vérifié</span>
-                  <p>{r.t}</p>
-                </div>
-              ))}
+            {tab === 'reviews' && (
+              <>
+                {[...userReviews, ...REVIEWS_BY_BRAND[product.brand]].map((r, idx) => (
+                  <div key={`${r.n}-${idx}`} className="review">
+                    <RatingStars rating={r.r} /> <b style={{ marginLeft: 6 }}>{r.n}</b>
+                    <span className="verified" style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                      <Check size={12} /> Achat vérifié
+                    </span>
+                    <p>{r.t}</p>
+                  </div>
+                ))}
+                <form
+                  className="form-card"
+                  style={{ marginTop: 18, padding: 18 }}
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!reviewForm.n.trim() || !reviewForm.t.trim()) return;
+                    setUserReviews((prev) => [reviewForm, ...prev]);
+                    setReviewForm({ n: '', r: 5, t: '' });
+                    notify('Merci pour votre avis !');
+                  }}
+                >
+                  <h4 style={{ fontSize: 22, marginBottom: 10 }}>Laisser un avis</h4>
+                  <div className="fields">
+                    <div className="field">
+                      <label>Votre prénom</label>
+                      <input
+                        required
+                        value={reviewForm.n}
+                        onChange={(e) => setReviewForm({ ...reviewForm, n: e.target.value })}
+                        placeholder="ex. Aïcha K."
+                      />
+                    </div>
+                    <div className="field">
+                      <label>Note</label>
+                      <select
+                        value={reviewForm.r}
+                        onChange={(e) => setReviewForm({ ...reviewForm, r: Number(e.target.value) })}
+                      >
+                        <option value={5}>5 étoiles</option>
+                        <option value={4}>4 étoiles</option>
+                        <option value={3}>3 étoiles</option>
+                      </select>
+                    </div>
+                    <div className="field full">
+                      <label>Votre retour d&apos;expérience</label>
+                      <textarea
+                        rows={2}
+                        required
+                        value={reviewForm.t}
+                        onChange={(e) => setReviewForm({ ...reviewForm, t: e.target.value })}
+                        placeholder="Partagez votre avis sur la qualité, la tenue ou le confort…"
+                      />
+                    </div>
+                  </div>
+                  <button type="submit" className="btn btn-outline" style={{ marginTop: 12 }}>
+                    Publier mon avis
+                  </button>
+                </form>
+              </>
+            )}
           </div>
         </div>
       </div>
@@ -497,7 +633,9 @@ export function ProductDetailClient({
       <section style={{ paddingBottom: 80 }}>
         <div className="section-head">
           <div>
-            <div className="eyebrow">✦ De la tête aux pieds</div>
+            <div className="eyebrow" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <Sparkles size={12} /> De la tête aux pieds
+            </div>
             <h2 style={{ fontSize: 42 }}>
               Complétez <em style={{ color: 'var(--gold)' }}>le look</em>
             </h2>
@@ -510,6 +648,30 @@ export function ProductDetailClient({
           ))}
         </div>
       </section>
+
+      {showStickyBar && (
+        <div className="pdp-sticky-bar">
+          <div className="pdp-sticky-inner">
+            <div className="pdp-sticky-prod">
+              <div
+                className="pdp-sticky-thumb"
+                style={{ background: `linear-gradient(160deg, ${bg[0]}, ${bg[1]})` }}
+              >
+                <ProductArt product={product} size="76%" />
+              </div>
+              <div>
+                <b style={{ display: 'block', fontSize: 15 }}>{product.name}</b>
+                <span className="muted" style={{ fontSize: 12.5 }}>
+                  {variantLabel(product, sel)} · <b>{formatFcfa(currentPrice)}</b>
+                </span>
+              </div>
+            </div>
+            <button type="button" className="btn btn-dark" onClick={handleAdd}>
+              <ShoppingBag size={16} /> Ajouter · {formatFcfa(currentPrice * qty)}
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

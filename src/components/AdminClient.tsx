@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { BRANDS, BRAND_ORDER } from '@/data/seed';
-import { formatEuro, priceFrom } from '@/lib/pricing';
+import { formatFcfa, priceFrom } from '@/lib/pricing';
 import { useMarketplace } from '@/components/MarketplaceContext';
 import type { AdviceRequest, BrandId, Order, OrderStatus, Product, SavTicket } from '@/lib/types';
 
@@ -23,11 +23,12 @@ export function AdminClient({
   const [products, setProducts] = useState<Product[]>(initialProducts);
   const [tickets, setTickets] = useState<SavTicket[]>(initialTickets);
   const [brandFilter, setBrandFilter] = useState<BrandId | 'all'>('all');
+  const [catalogSearch, setCatalogSearch] = useState('');
   const [newProd, setNewProd] = useState({
     brand: 'essence' as BrandId,
     name: '',
     cat: 'Parfums',
-    price: 49,
+    price: 32000,
     stock: 25,
   });
 
@@ -95,8 +96,13 @@ export function AdminClient({
     }
   }
 
-  const visibleProducts =
-    brandFilter === 'all' ? products : products.filter((p) => p.brand === brandFilter);
+  const visibleProducts = products.filter((p) => {
+    const matchBrand = brandFilter === 'all' || p.brand === brandFilter;
+    const q = catalogSearch.trim().toLowerCase();
+    const matchSearch = !q || p.name.toLowerCase().includes(q) || p.cat.toLowerCase().includes(q);
+    return matchBrand && matchSearch;
+  });
+  const totalBrandNet = BRAND_ORDER.reduce((s, b) => s + brandNet[b], 0);
 
   return (
     <div className="container" style={{ paddingBottom: 80 }}>
@@ -108,7 +114,7 @@ export function AdminClient({
       <div className="kpi-grid">
         <div className="kpi-card">
           <span className="eyebrow">Chiffre d&apos;affaires TTC</span>
-          <b>{formatEuro(totalRevenue)}</b>
+          <b>{formatFcfa(totalRevenue)}</b>
         </div>
         <div className="kpi-card">
           <span className="eyebrow">Commandes</span>
@@ -126,13 +132,40 @@ export function AdminClient({
         </div>
       </div>
 
-      <div className="policy" style={{ marginBottom: 28 }}>
+      <div className="policy" style={{ marginBottom: 16 }}>
         {BRAND_ORDER.map((b) => (
           <div key={b} style={{ background: BRANDS[b].color }}>
             <b>{BRANDS[b].name}</b>
-            CA net ventilé : {formatEuro(brandNet[b])}
+            CA net ventilé : {formatFcfa(brandNet[b])}
           </div>
         ))}
+      </div>
+
+      <div className="admin-rev-bar-wrap">
+        <span className="eyebrow">Répartition du CA net entre les 3 univers</span>
+        <div className="admin-rev-bar">
+          {BRAND_ORDER.map((b) => {
+            const pct = totalBrandNet > 0 ? (brandNet[b] / totalBrandNet) * 100 : 33.3;
+            return (
+              <div
+                key={b}
+                style={{ width: `${pct}%`, background: BRANDS[b].color }}
+                title={`${BRANDS[b].name} : ${Math.round(pct)} %`}
+              />
+            );
+          })}
+        </div>
+        <div className="admin-rev-legend">
+          {BRAND_ORDER.map((b) => {
+            const pct = totalBrandNet > 0 ? Math.round((brandNet[b] / totalBrandNet) * 100) : 0;
+            return (
+              <span key={b} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <i className="ux-dot" style={{ background: BRANDS[b].color }} />
+                <b>{BRANDS[b].name}</b> · {pct} % ({formatFcfa(brandNet[b])})
+              </span>
+            );
+          })}
+        </div>
       </div>
 
       <div className="tabs" style={{ marginTop: 0, marginBottom: 22 }}>
@@ -194,12 +227,12 @@ export function AdminClient({
                         color: BRANDS[b.brand].color,
                       }}
                     >
-                      {BRANDS[b.brand].name} · {formatEuro(b.net)}
+                      {BRANDS[b.brand].name} · {formatFcfa(b.net)}
                     </span>
                   ))}
                 </td>
                 <td>
-                  <b>{formatEuro(o.total)}</b>
+                  <b>{formatFcfa(o.total)}</b>
                 </td>
                 <td>
                   <select
@@ -261,7 +294,7 @@ export function AdminClient({
                 />
               </div>
               <div className="field">
-                <label>Prix de base (€)</label>
+                <label>Prix de base (FCFA)</label>
                 <input
                   type="number"
                   min={1}
@@ -275,7 +308,7 @@ export function AdminClient({
             </button>
           </form>
 
-          <div className="presets" style={{ marginBottom: 16 }}>
+          <div className="presets" style={{ marginBottom: 16, alignItems: 'center' }}>
             <button
               type="button"
               className="preset"
@@ -295,6 +328,20 @@ export function AdminClient({
                 {BRANDS[b].name}
               </button>
             ))}
+            <input
+              type="search"
+              value={catalogSearch}
+              onChange={(e) => setCatalogSearch(e.target.value)}
+              placeholder="Filtrer par nom ou catégorie…"
+              style={{
+                marginLeft: 'auto',
+                padding: '10px 16px',
+                borderRadius: 999,
+                border: '1px solid var(--line)',
+                background: '#fff',
+                minWidth: 230,
+              }}
+            />
           </div>
 
           <table className="admin-table">
@@ -315,16 +362,25 @@ export function AdminClient({
                   </td>
                   <td style={{ color: BRANDS[p.brand].color }}>{BRANDS[p.brand].name}</td>
                   <td>{p.cat}</td>
-                  <td>{formatEuro(priceFrom(p))}</td>
+                  <td>{formatFcfa(priceFrom(p))}</td>
                   <td>
-                    <div className="qty small" style={{ width: 'fit-content' }}>
-                      <button type="button" onClick={() => updateStock(p.id, Math.max(0, p.stock - 1))}>
-                        −
-                      </button>
-                      <span>{p.stock}</span>
-                      <button type="button" onClick={() => updateStock(p.id, p.stock + 1)}>
-                        +
-                      </button>
+                    <div style={{ display: 'flex', alignItems: 'center' }}>
+                      <div className="qty small" style={{ width: 'fit-content' }}>
+                        <button type="button" onClick={() => updateStock(p.id, Math.max(0, p.stock - 1))}>
+                          −
+                        </button>
+                        <span>{p.stock}</span>
+                        <button type="button" onClick={() => updateStock(p.id, p.stock + 1)}>
+                          +
+                        </button>
+                      </div>
+                      <span
+                        className={`stock-pill ${
+                          p.stock === 0 ? 'out' : p.stock <= 15 ? 'low' : 'ok'
+                        }`}
+                      >
+                        {p.stock === 0 ? 'Rupture' : p.stock <= 15 ? 'Stock faible' : 'En stock'}
+                      </span>
                     </div>
                   </td>
                 </tr>

@@ -2,10 +2,20 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { X, Ruler } from 'lucide-react';
+import {
+  Check,
+  MessageCircle,
+  RefreshCw,
+  Ruler,
+  ShieldCheck,
+  Sparkles,
+  Truck,
+  X,
+} from 'lucide-react';
 import { SIZE_TABLE, recommendShoeSize } from '@/lib/pricing';
 import type { CartItem, Product } from '@/lib/types';
 import { PublicHeader } from './PublicHeader';
+import { QuickViewModal } from './QuickViewModal';
 
 interface ToastState {
   message: string;
@@ -15,6 +25,10 @@ interface ToastState {
 interface MarketplaceContextValue {
   cart: CartItem[];
   favs: string[];
+  cartOpen: boolean;
+  openCartDrawer: () => void;
+  closeCartDrawer: () => void;
+  openQuickView: (product: Product) => void;
   addToCart: (item: CartItem, silent?: boolean) => void;
   updateQty: (key: string, delta: number) => void;
   removeFromCart: (key: string) => void;
@@ -45,6 +59,8 @@ export function MarketplaceProvider({
   const [hydrated, setHydrated] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
   const [modal, setModal] = useState<'size' | { advice: string } | null>(null);
+  const [cartOpen, setCartOpen] = useState(false);
+  const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(null);
   const [footCm, setFootCm] = useState('');
   const [adviceForm, setAdviceForm] = useState({
     firstName: 'Mireille',
@@ -59,7 +75,11 @@ export function MarketplaceProvider({
     try {
       const savedCart = localStorage.getItem('rak_next_cart');
       const savedFavs = localStorage.getItem('rak_next_favs');
-      if (savedCart) setCart(JSON.parse(savedCart));
+      if (savedCart) {
+        const parsed = JSON.parse(savedCart) as CartItem[];
+        // Filter out legacy Euro-priced items (< 500 FCFA) after FCFA migration
+        setCart(parsed.filter((item) => item.price >= 500));
+      }
       if (savedFavs) setFavs(JSON.parse(savedFavs));
     } catch {
       // ignore storage errors
@@ -125,7 +145,7 @@ export function MarketplaceProvider({
     (productId: string) => {
       setFavs((prev) => {
         const exists = prev.includes(productId);
-        notify(exists ? 'Retiré de vos favoris' : 'Ajouté à vos favoris ♡');
+        notify(exists ? 'Retiré de vos favoris' : 'Ajouté à vos favoris');
         return exists ? prev.filter((id) => id !== productId) : [...prev, productId];
       });
     },
@@ -149,7 +169,7 @@ export function MarketplaceProvider({
       });
       if (res.ok) {
         setModal(null);
-        notify('Demande envoyée ✦ Une experte Rak Hair vous répond sous 24 h.');
+        notify('Demande envoyée. Une experte Rak Hair vous répond sous 24 h.');
       }
     } finally {
       setAdviceSubmitting(false);
@@ -161,6 +181,10 @@ export function MarketplaceProvider({
       value={{
         cart,
         favs,
+        cartOpen,
+        openCartDrawer: () => setCartOpen(true),
+        closeCartDrawer: () => setCartOpen(false),
+        openQuickView: (product) => setQuickViewProduct(product),
         addToCart,
         updateQty,
         removeFromCart,
@@ -172,6 +196,13 @@ export function MarketplaceProvider({
       }}
     >
       <SiteShell products={products}>{children}</SiteShell>
+
+      {quickViewProduct && (
+        <QuickViewModal
+          product={quickViewProduct}
+          onClose={() => setQuickViewProduct(null)}
+        />
+      )}
 
       {modal === 'size' && (
         <div className="modal" onClick={() => setModal(null)}>
@@ -201,10 +232,18 @@ export function MarketplaceProvider({
               <span>cm</span>
             </div>
             {footCm && (
-              <p style={{ marginTop: 10, fontSize: 14 }}>
-                {recommended
-                  ? `✓ Pointure recommandée : ${recommended.eu} EU (UK ${recommended.uk} · US ${recommended.us}).`
-                  : 'Pointure supérieure au 43 : contactez-nous pour un conseil personnalisé.'}
+              <p style={{ marginTop: 10, fontSize: 14, display: 'flex', alignItems: 'center', gap: 6 }}>
+                {recommended ? (
+                  <>
+                    <Check size={15} color="#2F6B5E" />
+                    <span>
+                      Pointure recommandée : <b>{recommended.eu} EU</b> (UK {recommended.uk} · US{' '}
+                      {recommended.us}).
+                    </span>
+                  </>
+                ) : (
+                  'Pointure supérieure au 43 : contactez-nous pour un conseil personnalisé.'
+                )}
               </p>
             )}
             <table className="sizes">
@@ -317,8 +356,17 @@ export function MarketplaceProvider({
 
       {toast && (
         <div className="toast" role="status">
+          <Sparkles size={15} color="#C9A56A" />
           <span>{toast.message}</span>
-          {toast.showCartLink && <Link href="/panier">Voir le panier</Link>}
+          {toast.showCartLink && (
+            <button
+              type="button"
+              onClick={() => setCartOpen(true)}
+              style={{ color: 'var(--gold2)', textDecoration: 'underline', whiteSpace: 'nowrap' }}
+            >
+              Ouvrir le panier
+            </button>
+          )}
         </div>
       )}
     </MarketplaceContext.Provider>
@@ -334,12 +382,83 @@ function SiteShell({
 }) {
   const { openSizeGuide, openAdviceModal, notify } = useMarketplace();
   const [newsletterEmail, setNewsletterEmail] = useState('');
+  const [conciergeOpen, setConciergeOpen] = useState(false);
 
   return (
     <>
       <PublicHeader products={products} />
 
       <main>{children}</main>
+
+      <section className="foot-reassurance" aria-label="Engagements Rak Group">
+        <div className="container foot-reassurance-grid">
+          <div className="foot-reassurance-item">
+            <Truck size={20} color="#B08D57" />
+            <div>
+              <b>Expédition rapide 24/48 h</b>
+              <span>Offerte dès 40 000 FCFA d&apos;achat</span>
+            </div>
+          </div>
+          <div className="foot-reassurance-item">
+            <Sparkles size={20} color="#B08D57" />
+            <div>
+              <b>Remise Look Complet</b>
+              <span>−10 % automatiques sur 3 univers</span>
+            </div>
+          </div>
+          <div className="foot-reassurance-item">
+            <ShieldCheck size={20} color="#B08D57" />
+            <div>
+              <b>Paiement unique FCFA</b>
+              <span>Mobile Money, Carte, PayPal, 3×</span>
+            </div>
+          </div>
+          <div className="foot-reassurance-item">
+            <RefreshCw size={20} color="#B08D57" />
+            <div>
+              <b>SAV &amp; échanges attentifs</b>
+              <span>Pointure échangée sans frais (30 j)</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div className="ux-concierge-wrap">
+        {conciergeOpen && (
+          <div className="ux-concierge-pop" role="menu">
+            <span className="eyebrow">Concierge Rak Group</span>
+            <button
+              type="button"
+              onClick={() => {
+                setConciergeOpen(false);
+                openAdviceModal();
+              }}
+            >
+              <MessageCircle size={16} color="#8A5A2B" /> Conseil capillaire Rak Hair
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setConciergeOpen(false);
+                openSizeGuide();
+              }}
+            >
+              <Ruler size={16} color="#2F6B5E" /> Guide des pointures (cm)
+            </button>
+            <Link href="/look" onClick={() => setConciergeOpen(false)}>
+              <Sparkles size={16} color="#B08D57" /> Composer mon look (−10 %)
+            </Link>
+          </div>
+        )}
+        <button
+          type="button"
+          className="ux-concierge-fab"
+          onClick={() => setConciergeOpen((v) => !v)}
+          aria-expanded={conciergeOpen}
+        >
+          <Sparkles size={15} /> Concierge
+        </button>
+      </div>
 
       <footer>
         <div className="container">

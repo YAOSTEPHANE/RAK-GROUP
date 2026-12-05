@@ -2,12 +2,12 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, ShieldCheck, Trash2 } from 'lucide-react';
+import { ArrowRight, ShieldCheck, Sparkles, Trash2, Truck } from 'lucide-react';
 import { ProductArt } from '@/components/ProductArt';
 import { ProductCard } from '@/components/ProductCard';
 import { useMarketplace } from '@/components/MarketplaceContext';
 import { BRANDS, BRAND_ORDER } from '@/data/seed';
-import { FREE_SHIPPING_THRESHOLD, calculateTotals, formatEuro } from '@/lib/pricing';
+import { FREE_SHIPPING_THRESHOLD, calculateTotals, formatFcfa } from '@/lib/pricing';
 import type { BrandId, Product } from '@/lib/types';
 
 export function CartClient({ products }: { products: Product[] }) {
@@ -27,7 +27,7 @@ export function CartClient({ products }: { products: Product[] }) {
     const code = promoInput.trim().toUpperCase();
     if (code === 'BIENVENUE') {
       setAppliedPromo(code);
-      notify('Code BIENVENUE appliqué : −5,00 €');
+      notify('Code BIENVENUE appliqué : −3 000 FCFA');
     } else {
       setAppliedPromo(null);
       notify(code ? 'Ce code n’est pas valide.' : 'Code retiré');
@@ -62,6 +62,20 @@ export function CartClient({ products }: { products: Product[] }) {
 
   return (
     <div className="container">
+      <div className="checkout-stepper" aria-label="Étapes de commande">
+        <span className="cs-step active">
+          <i>1</i> Mon panier
+        </span>
+        <span className="cs-line" />
+        <span className="cs-step">
+          <i>2</i> Livraison &amp; paiement
+        </span>
+        <span className="cs-line" />
+        <span className="cs-step">
+          <i>3</i> Confirmation
+        </span>
+      </div>
+
       <div className="page-title">
         <h1>Mon panier</h1>
         <p className="muted">
@@ -94,9 +108,12 @@ export function CartClient({ products }: { products: Product[] }) {
                   débloquer <b>−10 % sur votre look complet</b>.
                 </>
               ) : (
-                <>
-                  ✦ <b>Look complet !</b> −10 % appliqués automatiquement sur votre commande.
-                </>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  <Sparkles size={14} color="#B08D57" />
+                  <span>
+                    <b>Look complet !</b> −10 % appliqués automatiquement sur votre commande.
+                  </span>
+                </span>
               )}
             </div>
           </div>
@@ -113,7 +130,7 @@ export function CartClient({ products }: { products: Product[] }) {
                 >
                   <span>{brand.name}</span>
                   <span style={{ fontWeight: 400, textTransform: 'none', letterSpacing: 0 }}>
-                    {formatEuro(brandSub)}
+                    {formatFcfa(brandSub)}
                   </span>
                 </div>
                 {items.map((item) => {
@@ -133,7 +150,7 @@ export function CartClient({ products }: { products: Product[] }) {
                           <h4>{p.name}</h4>
                         </Link>
                         <div className="v">
-                          {item.label} · {formatEuro(item.price)}
+                          {item.label} · {formatFcfa(item.price)}
                         </div>
                         <div className="line-actions">
                           <div className="qty small">
@@ -155,7 +172,7 @@ export function CartClient({ products }: { products: Product[] }) {
                         </div>
                       </div>
                       <div style={{ fontWeight: 500, textAlign: 'right' }}>
-                        {formatEuro(item.price * item.qty)}
+                        {formatFcfa(item.price * item.qty)}
                       </div>
                     </div>
                   );
@@ -182,15 +199,26 @@ export function CartClient({ products }: { products: Product[] }) {
 
         <aside className="summary">
           <h3>Récapitulatif</h3>
+          {(totals.look > 0 || totals.promo > 0) && (
+            <div className="savings-banner" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Sparkles size={15} />
+              <span>
+                Vous économisez <b>{formatFcfa(totals.look + totals.promo)}</b> sur cette commande !
+              </span>
+            </div>
+          )}
           <div style={{ fontSize: 13, padding: '14px 0 4px' }}>
             {remain > 0 ? (
               <>
-                Plus que <b>{formatEuro(remain)}</b> pour la livraison offerte
+                Plus que <b>{formatFcfa(remain)}</b> pour la livraison offerte
               </>
             ) : (
-              <>
-                🎉 <b>Livraison offerte</b> sur votre commande
-              </>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <Truck size={15} color="#2F6B5E" />
+                <span>
+                  <b>Livraison offerte</b> sur votre commande
+                </span>
+              </span>
             )}
             <div className="progress">
               <i style={{ width: `${Math.min(100, (totals.base / FREE_SHIPPING_THRESHOLD) * 100)}%` }} />
@@ -201,27 +229,29 @@ export function CartClient({ products }: { products: Product[] }) {
             <span>
               Sous-total ({totals.count} article{totals.count > 1 ? 's' : ''})
             </span>
-            <span>{formatEuro(totals.sub)}</span>
+            <span>{formatFcfa(totals.sub)}</span>
           </div>
           {totals.look > 0 && (
             <div className="sum-row disc">
-              <span>✦ Remise look complet (−10 %)</span>
-              <span>−{formatEuro(totals.look)}</span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                <Sparkles size={13} /> Remise look complet (−10 %)
+              </span>
+              <span>−{formatFcfa(totals.look)}</span>
             </div>
           )}
           {totals.promo > 0 && (
             <div className="sum-row disc">
               <span>Code BIENVENUE</span>
-              <span>−{formatEuro(totals.promo)}</span>
+              <span>−{formatFcfa(totals.promo)}</span>
             </div>
           )}
           <div className="sum-row">
             <span>Livraison estimée</span>
-            <span>{totals.ship ? formatEuro(totals.ship) : 'Offerte'}</span>
+            <span>{totals.ship ? formatFcfa(totals.ship) : 'Offerte'}</span>
           </div>
           <div className="sum-row sum-total">
             <span>Total TTC</span>
-            <span>{formatEuro(totals.total)}</span>
+            <span>{formatFcfa(totals.total)}</span>
           </div>
 
           <form className="promo" onSubmit={handlePromo}>
@@ -233,7 +263,7 @@ export function CartClient({ products }: { products: Product[] }) {
             <button type="submit">OK</button>
           </form>
           <p className="hint">
-            Essayez le code <b>BIENVENUE</b> (−5 €)
+            Essayez le code <b>BIENVENUE</b> (−3 000 FCFA)
           </p>
 
           <Link
