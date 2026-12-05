@@ -264,7 +264,7 @@ export function SearchCatalogClient({
             BRAND_ORDER.filter((b) => results.some((p) => p.brand === b)).map((b) => (
               <section key={b} style={{ marginBottom: 42 }}>
                 <div className="section-head" style={{ marginBottom: 16 }}>
-                  <h2 style={{ fontSize: 30, color: BRANDS[b].color }}>{BRANDS[b].name}</h2>
+                  <h2 style={{ fontSize: 'clamp(22px, 3.6vw, 30px)', color: BRANDS[b].color }}>{BRANDS[b].name}</h2>
                   <Link className="link" href={`/marques/${b}`}>
                     Voir tout l&apos;univers →
                   </Link>

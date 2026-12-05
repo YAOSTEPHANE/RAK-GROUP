@@ -459,6 +459,8 @@ body:has(.bo-shell) {
   display: flex;
   align-items: center;
   gap: 12px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .bo-topbar-title h1 {
@@ -499,6 +501,8 @@ body:has(.bo-shell) {
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .bo-search-box {
@@ -1447,10 +1451,13 @@ body:has(.bo-shell) {
 /* Accounting Donut */
 .bo-donut-layout {
   display: grid;
-  grid-template-columns: 204px 1fr;
+  grid-template-columns: 204px minmax(0, 1fr);
   gap: 18px;
   align-items: center;
   flex: 1;
+}
+.bo-donut-layout > * {
+  min-width: 0;
 }
 
 .bo-donut-svg-wrap {
@@ -2243,7 +2250,7 @@ body:has(.bo-shell) {
   }
 }
 
-@media (max-width: 1380px) and (min-width: 1181px) {
+@media (max-width: 1520px) and (min-width: 1181px) {
   .bo-donut-layout {
     grid-template-columns: 1fr;
   }
@@ -2502,9 +2509,12 @@ body:has(.bo-shell) {
 
   .bo-select {
     flex: 1 1 140px;
+    width: 100%;
     min-width: 0;
     max-width: 100%;
     padding: 8px 10px;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .bo-notif-pop {
@@ -2699,6 +2709,10 @@ body:has(.bo-shell) {
   .bo-btn {
     padding: 8px 12px;
     font-size: 12px;
+  }
+
+  .bo-topbar-controls .bo-select {
+    flex: 1 1 100%;
   }
 }
 

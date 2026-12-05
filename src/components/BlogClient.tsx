@@ -159,7 +159,7 @@ export function BlogClient({
                 <div className="eyebrow" style={{ marginBottom: 12, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                   <Sparkles size={12} color="#B08D57" /> Sélection liée à cet article
                 </div>
-                <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))' }}>
+                <div className="grid blog-related-grid">
                   {relatedProducts.map((p) => (
                     <ProductCard key={p.id} product={p} />
                   ))}

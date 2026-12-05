@@ -143,7 +143,7 @@ export function OffersClient({
                       −{flash.discountPercent} % ·{' '}
                       {flash.brand === 'all' ? 'Multi-marques' : BRANDS[flash.brand].name}
                     </span>
-                    <h3 style={{ fontSize: 30 }}>{flash.name}</h3>
+                    <h3 style={{ fontSize: 'clamp(20px, 4vw, 30px)' }}>{flash.name}</h3>
                   </div>
                   <div className="offers-countdown">
                     <Clock size={15} color="#B08D57" />

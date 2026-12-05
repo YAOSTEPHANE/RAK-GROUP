@@ -886,7 +886,7 @@ export function PublicHeader({
                   <span>Total estimé</span>
                   <span>{formatFcfa(totals.total)}</span>
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 10 }}>
+                <div className="ux-drawer-cta-grid">
                   <Link
                     href="/panier"
                     className="btn btn-outline"

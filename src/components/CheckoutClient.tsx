@@ -73,7 +73,7 @@ export function CheckoutClient({
   if (!cart.length) {
     return (
       <div className="container" style={{ padding: '70px 24px', textAlign: 'center' }}>
-        <h1 style={{ fontSize: 42 }}>Votre panier est vide</h1>
+        <h1 style={{ fontSize: 'clamp(26px, 5vw, 42px)' }}>Votre panier est vide</h1>
         <p className="muted" style={{ marginTop: 10 }}>
           Ajoutez des articles avant de passer commande.
         </p>

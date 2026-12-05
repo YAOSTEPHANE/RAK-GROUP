@@ -87,7 +87,7 @@ export function QuickViewModal({
             >
               {brand.name} · {product.cat}
             </span>
-            <h2 style={{ fontSize: 34, marginTop: 10 }}>{product.name}</h2>
+            <h2 style={{ fontSize: 'clamp(22px, 4vw, 34px)', marginTop: 10 }}>{product.name}</h2>
             <p
               className="muted"
               style={{ fontSize: 14, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}

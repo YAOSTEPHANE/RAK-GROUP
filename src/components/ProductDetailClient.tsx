@@ -959,7 +959,7 @@ export function ProductDetailClient({
             <div className="eyebrow" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
               <Sparkles size={12} /> De la tête aux pieds
             </div>
-            <h2 style={{ fontSize: 42 }}>
+            <h2 style={{ fontSize: 'clamp(24px, 4.2vw, 42px)' }}>
               Complétez <em style={{ color: 'var(--gold)' }}>le look</em>
             </h2>
           </div>

@@ -697,7 +697,7 @@ address {
   align-items: center;
 }
 .look-banner h2 {
-  font-size: clamp(38px, 4.6vw, 58px);
+  font-size: clamp(24px, 4.6vw, 58px);
   margin: 12px 0 16px;
 }
 .look-banner h2 em {
@@ -2386,10 +2386,11 @@ footer a:hover {
 
 .ux-header-inner {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 16px;
   height: 74px;
+  max-width: 100%;
 }
 .ux-header.is-scrolled .ux-header-inner {
   height: 66px;
@@ -2436,9 +2437,9 @@ footer a:hover {
 .ux-logo b {
   display: block;
   font-family: var(--font-sans), system-ui, sans-serif;
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 600;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.14em;
   line-height: 1;
 }
 .ux-logo span {
@@ -2461,6 +2462,7 @@ footer a:hover {
   background: rgba(255, 255, 255, 0.72);
   border: 1px solid rgba(230, 219, 207, 0.9);
   box-shadow: 0 4px 18px -12px rgba(27, 22, 19, 0.22);
+  min-width: 0;
 }
 .ux-nav-item {
   position: relative;
@@ -2468,10 +2470,10 @@ footer a:hover {
 .ux-nav-link {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 7px 11px;
+  gap: 5px;
+  padding: 7px 9px;
   border-radius: 999px;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 500;
   color: var(--ink2);
   position: relative;
@@ -2528,10 +2530,10 @@ footer a:hover {
   overflow: hidden;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 7px 12px;
+  gap: 5px;
+  padding: 6px 10px;
   border-radius: 999px;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 500;
   color: var(--ink);
   background: linear-gradient(120deg, #f3e6cf, #faf2e4);
@@ -3376,7 +3378,7 @@ footer a:hover {
   color: var(--ink2);
 }
 
-@media (max-width: 1280px) {
+@media (max-width: 1480px) {
   .ux-search-label,
   .ux-search-trigger kbd {
     display: none;
@@ -3389,9 +3391,9 @@ footer a:hover {
   }
 }
 
-@media (max-width: 1180px) and (min-width: 961px) {
+@media (max-width: 1260px) and (min-width: 1081px) {
   .ux-header-inner {
-    gap: 8px;
+    gap: 10px;
   }
   .ux-logo {
     gap: 8px;
@@ -3402,8 +3404,8 @@ footer a:hover {
     padding: 2px 4px;
   }
   .ux-logo b {
-    font-size: 16px;
-    letter-spacing: 0.09em;
+    font-size: 16.5px;
+    letter-spacing: 0.1em;
   }
   .ux-logo span {
     display: none;
@@ -3414,9 +3416,9 @@ footer a:hover {
   }
   .ux-nav-link,
   .ux-nav-pill {
-    padding: 6px 6px;
-    font-size: 11.5px;
-    gap: 3px;
+    padding: 6px 7px;
+    font-size: 11.8px;
+    gap: 4px;
   }
   .ux-nav-link .ux-chev {
     width: 11px;
@@ -3428,7 +3430,7 @@ footer a:hover {
   }
 }
 
-@media (max-width: 960px) {
+@media (max-width: 1080px) {
   .ux-header-inner {
     display: flex;
     align-items: center;
@@ -4464,16 +4466,7 @@ body {
   }
 }
 
-@media (max-width: 1380px) and (min-width: 961px) {
-  .ux-header-inner {
-    gap: 10px;
-  }
-  .ux-nav-link,
-  .ux-nav-pill {
-    padding: 6px 9px;
-    font-size: 12.4px;
-    gap: 5px;
-  }
+@media (max-width: 1380px) and (min-width: 1081px) {
   .hero-grid {
     gap: 36px;
   }
@@ -6098,6 +6091,9 @@ body {
   overflow: hidden;
   display: flex;
   flex-direction: column;
+}
+.promise:not(:has(.promise-media)) {
+  padding: 22px;
 }
 .promise-media {
   position: relative;
@@ -8017,6 +8013,7 @@ body {
 
   /* Vertical order timeline on narrow phones so 4 steps never squash */
   .timeline {
+    display: grid;
     grid-template-columns: 1fr;
     gap: 8px;
     padding: 10px 12px;
@@ -8144,8 +8141,8 @@ body {
  * OFFICIAL LOGOS — RAK'NE BELLE ALLURE & 4 SIGNATURE BRAND MEDALLIONS
  * ========================================================================== */
 .ux-logo-img-wrap {
-  width: 54px;
-  height: 38px;
+  width: 48px;
+  height: 36px;
   border-radius: 10px;
   background: #fff;
   border: 1px solid var(--line);
@@ -10536,5 +10533,370 @@ footer a.foot-brand-logo:hover {
 @media (max-width: 340px) {
   .acc-panel .grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ============================================================================
+ * UNIVERSAL GRID & SMALL-SCREEN HARDENING (320px -> 2560px+)
+ * ========================================================================== */
+.pdp {
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+}
+.shop {
+  grid-template-columns: 250px minmax(0, 1fr);
+}
+.cart-layout {
+  grid-template-columns: minmax(0, 1fr) 390px;
+}
+.look-layout {
+  grid-template-columns: minmax(0, 1fr) 370px;
+}
+.faq-layout {
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.9fr);
+}
+.maison-manifesto {
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+}
+.home-ritual-grid {
+  grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
+}
+.cart-main-col {
+  grid-template-columns: minmax(0, 1fr);
+}
+.brand-hero .container {
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+}
+.look-banner {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.pdp > *,
+.shop > *,
+.cart-layout > *,
+.cart-main-col > *,
+.look-layout > *,
+.faq-layout > *,
+.maison-manifesto > *,
+.home-ritual-grid > *,
+.home-limited-grid > *,
+.home-club-grid > *,
+.home-bento-grid > *,
+.auth-shell > *,
+.confirm-card,
+.brand-hero .container > *,
+.look-banner > *,
+.home-offers-panel > *,
+.offers-hero-strip > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.brand-hero .chips {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.ux-drawer-cta-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+.ux-drawer-cta-grid .btn {
+  padding: 11px 12px;
+  font-size: 11.5px;
+  letter-spacing: 0.08em;
+  width: 100%;
+  min-width: 0;
+}
+
+.blog-related-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.mini {
+  grid-template-columns: 54px minmax(0, 1fr) auto;
+}
+.mini > div,
+.radio-card > div {
+  min-width: 0;
+}
+
+.thumbs {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.tabs,
+.showcase-tabs,
+.home-ritual-tabs,
+.presets {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.promo input,
+.faq-search input,
+.search-hero-bar input,
+.cat-search-box input {
+  min-width: 0;
+}
+
+.cart-benefit-head > div,
+.slot > div {
+  min-width: 0;
+}
+
+.cart-ship-card {
+  position: relative;
+  min-width: 0;
+}
+
+.look-step-head {
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.offers-promo-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+}
+
+.offers-code-row {
+  flex-wrap: wrap;
+}
+
+.brand-promo-callout {
+  flex-wrap: wrap;
+  border-radius: 16px;
+}
+
+@media (max-width: 1120px) {
+  .faq-layout,
+  .maison-manifesto,
+  .home-ritual-grid,
+  .home-limited-grid,
+  .home-club-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 1100px) {
+  .pdp,
+  .look-layout,
+  .brand-hero .container,
+  .look-banner {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+  }
+}
+
+@media (max-width: 1024px) {
+  .cart-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 860px) {
+  .shop {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .brand-hero .container {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .blog-related-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .form-card {
+    padding: 18px 16px;
+  }
+  .form-card h3 {
+    font-size: 21px;
+  }
+  .radio-card {
+    padding: 12px 13px;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .page-title h1 {
+    font-size: clamp(28px, 7.4vw, 40px);
+  }
+  .pdp-info h1 {
+    font-size: clamp(26px, 7vw, 38px);
+  }
+  .pdp-price {
+    font-size: 22px;
+    flex-wrap: wrap;
+  }
+  .pdp-sticky-prod {
+    min-width: 0;
+    flex: 1;
+  }
+  .pdp-sticky-prod b {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+  .tab-panel table {
+    table-layout: fixed;
+    word-break: break-word;
+  }
+  .add-row .btn-dark {
+    min-width: 0;
+    flex: 1 1 180px;
+  }
+  .summary {
+    padding: 18px 16px;
+  }
+  .cart-benefit-card {
+    padding: 14px;
+  }
+  .cart-extras-card {
+    padding: 16px 14px;
+  }
+  .cart-saved-card {
+    flex-wrap: wrap;
+  }
+  .cart-saved-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+  .look-step-head h3 {
+    font-size: 22px;
+  }
+  .look-step-head .zone {
+    margin-left: 0;
+    width: 100%;
+  }
+  .look-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .look-opt .b {
+    padding: 8px 10px;
+    font-size: 12px;
+  }
+  .look-opt .b b {
+    font-size: 14px;
+  }
+  .slot {
+    grid-template-columns: 56px minmax(0, 1fr) auto;
+    gap: 10px;
+  }
+  .presets > span {
+    flex-shrink: 0;
+  }
+  .confirm {
+    padding: 36px 14px 64px;
+  }
+  .confirm h1 {
+    font-size: clamp(24px, 6.8vw, 34px);
+  }
+  .confirm-card {
+    padding: 18px 16px;
+  }
+  .bd {
+    flex-wrap: wrap;
+    gap: 4px 10px;
+  }
+  .offers-flash-box {
+    padding: 18px 14px;
+  }
+  .auth-page,
+  .legal-page,
+  .status-page {
+    padding: 20px 14px 64px;
+  }
+  .promise:not(:has(.promise-media)) {
+    padding: 18px 16px;
+  }
+}
+
+@media (max-width: 480px) {
+  .btn-block,
+  .home-ritual-summary .btn,
+  .hero-actions .btn,
+  .cart-summary .btn,
+  .auth-submit,
+  .look-banner .btn,
+  .home-offers-panel .btn,
+  .offers-hero-strip .btn {
+    white-space: normal;
+    text-align: center;
+    line-height: 1.3;
+    padding: 13px 16px;
+    max-width: 100%;
+  }
+  .add-row .btn-dark {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+  .tier {
+    grid-template-columns: 74px minmax(0, 1fr);
+    gap: 8px;
+    padding: 10px 12px;
+    font-size: 13px;
+  }
+  .calc {
+    flex-wrap: wrap;
+  }
+  .look-visual {
+    gap: 8px;
+  }
+  .lv-caption {
+    padding: 3px 8px;
+    font-size: 9px;
+    letter-spacing: 0.1em;
+  }
+}
+
+@media (max-width: 430px) {
+  .cart-item {
+    grid-template-columns: 72px minmax(0, 1fr);
+    gap: 10px;
+    padding: 12px;
+  }
+  .cart-item-art {
+    width: 72px;
+    height: 82px;
+  }
+  .promo {
+    flex-direction: column;
+  }
+  .promo button {
+    padding: 11px 16px;
+    width: 100%;
+  }
+}
+
+@media (max-width: 360px) {
+  .hero-facts-glass {
+    padding: 10px 6px;
+    gap: 4px;
+  }
+  .hero-facts-glass b {
+    font-size: 19px;
+  }
+  .hero-facts-glass span {
+    font-size: 8.5px;
+    letter-spacing: 0.03em;
+  }
+  .momo-grid {
+    grid-template-columns: 1fr;
+  }
+  .radio-card .rc-price {
+    width: 100%;
+    margin-left: 0;
+    padding-left: 48px;
+  }
+  .ux-drawer-cta-grid {
+    grid-template-columns: 1fr;
   }
 }
