@@ -104,10 +104,7 @@ export function OffersClient({
       {/* Look Complexe Banner */}
       <div className="offers-hero-strip">
         <div>
-          <span className="eyebrow" style={{ color: 'var(--gold2)' }}>
-            Avantage permanent · 3 univers
-          </span>
-          <h2 style={{ fontSize: 'clamp(28px, 3.6vw, 42px)', margin: '6px 0 8px' }}>
+          <h2 style={{ fontSize: 'clamp(28px, 3.6vw, 42px)', margin: '0 0 8px' }}>
             −{Math.round(settings.lookDiscountRate * 100)} % dès qu&apos;un article de chaque marque est réuni
           </h2>
           <p style={{ opacity: 0.85, fontSize: 14.5 }}>
@@ -187,7 +184,7 @@ export function OffersClient({
             const promoImg =
               promo.scope === 'all'
                 ? '/images/products/e5.png'
-                : `/images/brands/${promo.scope}.png`;
+                : BRANDS[promo.scope].cover;
             return (
               <div key={promo.id} className="offers-promo-card">
                 <div className="offers-promo-media">

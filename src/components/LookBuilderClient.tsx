@@ -14,7 +14,9 @@ import {
   unitPrice,
   variantLabel,
 } from '@/lib/pricing';
-import type { BrandId, CuratedLook, Product, VariantSelection } from '@/lib/types';
+import type { CuratedLook, Product, VariantSelection } from '@/lib/types';
+
+type LookBrandId = 'hair' | 'essence' | 'sandale';
 
 export function LookBuilderClient({
   products,
@@ -52,7 +54,7 @@ export function LookBuilderClient({
     ? presetList.find((p) => p.key === initialPreset) ?? null
     : null;
 
-  const [selected, setSelected] = useState<Record<BrandId, string | null>>({
+  const [selected, setSelected] = useState<Record<LookBrandId, string | null>>({
     hair: validPreset ? validPreset.hair : null,
     essence: validPreset ? validPreset.essence : null,
     sandale: validPreset ? validPreset.sandale : null,
@@ -61,7 +63,7 @@ export function LookBuilderClient({
   const [essenceVarIdx, setEssenceVarIdx] = useState(0);
   const [hairLenIdx, setHairLenIdx] = useState(0);
 
-  const steps: Array<{ b: BrandId; title: string }> = [
+  const steps: Array<{ b: LookBrandId; title: string }> = [
     { b: 'hair', title: 'Votre coiffure' },
     { b: 'essence', title: 'Votre parfum' },
     { b: 'sandale', title: 'Vos chaussures' },
@@ -176,14 +178,14 @@ export function LookBuilderClient({
 
       <div className="look-layout">
         <div>
-          {steps.map((st, idx) => {
+          {steps.map((st) => {
             const brand = BRANDS[st.b];
             const list = products.filter((p) => p.brand === st.b);
             return (
               <div key={st.b} className="look-step">
                 <div className="look-step-head">
                   <span className="num" style={{ background: brand.color }}>
-                    {idx + 1}
+                    <Sparkles size={14} />
                   </span>
                   <h3>{st.title}</h3>
                   <span className="zone" style={{ color: brand.color }}>

@@ -23,9 +23,19 @@ export default async function BrandPage({
   const products = db.products.filter((p) => p.brand === brandId);
   const banner = db.brandBanners.find((b) => b.brand === brandId && b.active);
 
+  const dynamicCats = db.categories
+    .filter((c) => c.brand === brandId && c.active)
+    .sort((a, b) => a.order - b.order)
+    .map((c) => c.name);
+  const baseBrand = BRANDS[brandId];
+  const mergedBrand = {
+    ...baseBrand,
+    cats: Array.from(new Set([...dynamicCats, ...baseBrand.cats])),
+  };
+
   return (
     <BrandCatalogClient
-      brand={BRANDS[brandId]}
+      brand={mergedBrand}
       products={products}
       initialCategory={cat}
       banner={banner}

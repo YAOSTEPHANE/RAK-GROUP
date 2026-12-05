@@ -73,9 +73,6 @@ export function SearchCatalogClient({
   return (
     <div className="container" style={{ paddingBottom: 70 }}>
       <div className="page-title">
-        <div className="eyebrow" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-          <Sparkles size={12} color="#B08D57" /> Catalogue unifié · Recherche intelligente
-        </div>
         <h1>{q.trim() ? `Résultats pour « ${q.trim()} »` : 'Explorer toute la Maison'}</h1>
         <p className="muted">
           {results.length} création{results.length > 1 ? 's' : ''} sur les trois univers

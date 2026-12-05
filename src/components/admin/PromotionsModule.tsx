@@ -9,10 +9,12 @@ import type { AdminContextProps } from './AdminShell';
 
 export function PromotionsModule({
   db,
+  activeRole,
   brandScope,
   isBrandLocked,
   adminFetch,
   refreshDb,
+  navigateTo,
   notify,
 }: AdminContextProps) {
   const [settings, setSettings] = useState<StoreSettings>(db.storeSettings);
@@ -144,15 +146,26 @@ export function PromotionsModule({
         <form className="bo-card" onSubmit={saveSettings}>
           <div className="bo-card-head">
             <div>
-              <div className="eyebrow">Règles métier Rak Group (BO-04 · Synchronisées front-office)</div>
+              <div className="eyebrow">Règles commerciales</div>
               <h3>
                 <Settings size={18} style={{ verticalAlign: 'middle', marginRight: 6 }} />
                 Remise Look Complet, Livraison &amp; Fidélité
               </h3>
             </div>
-            <button type="submit" className="bo-btn bo-btn-primary bo-btn-sm">
-              Enregistrer les règles
-            </button>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {activeRole === 'super_admin' && (
+                <button
+                  type="button"
+                  className="bo-btn bo-btn-sm"
+                  onClick={() => navigateTo('settings')}
+                >
+                  Tous les paramètres →
+                </button>
+              )}
+              <button type="submit" className="bo-btn bo-btn-primary bo-btn-sm">
+                Enregistrer les règles
+              </button>
+            </div>
           </div>
 
           <div className="bo-form-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))' }}>

@@ -3,8 +3,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   CheckSquare,
+  Cloud,
   Download,
   Edit3,
+  FolderOpen,
+  HardDrive,
+  Image as ImageIcon,
+  Layers,
   Plus,
   Search,
   Trash2,
@@ -15,7 +20,8 @@ import { ProductArt } from '@/components/ProductArt';
 import { BRANDS, BRAND_ORDER } from '@/data/seed';
 import { downloadCsv, parseCatalogCsv, toCsv } from '@/lib/admin-helpers';
 import { formatFcfa, priceFrom } from '@/lib/pricing';
-import type { BrandId, Product, ProductShape, ProductVariant } from '@/lib/types';
+import type { BrandId, Category, Product, ProductShape, ProductVariant } from '@/lib/types';
+import type { UploadedImageAsset, UploadTarget } from '@/lib/storage';
 import type { AdminContextProps } from './AdminShell';
 
 const STUDIO_IMAGES = [
@@ -38,12 +44,17 @@ const STUDIO_IMAGES = [
   '/images/products/s4.png',
   '/images/products/s5.png',
   '/images/products/s6.png',
+  '/images/products/p1.svg',
+  '/images/products/p2.svg',
+  '/images/products/p3.svg',
+  '/images/products/p4.svg',
 ];
 
 const SHAPES_BY_BRAND: Record<BrandId, ProductShape[]> = {
   essence: ['bottle', 'mist', 'oil', 'box', 'minis'],
   hair: ['wig', 'bob', 'weave', 'closure', 'serum', 'box'],
   sandale: ['sandal', 'mule', 'heel', 'sneaker'],
+  epices: ['jar', 'pouch', 'box'],
 };
 
 interface ProductDraft {
@@ -100,6 +111,11 @@ interface ProductDraft {
   limitedTotal: number;
   limitedLeft: number;
   limitedNo: string;
+  // Epices
+  origin: string;
+  bioCert: string;
+  intensity: string;
+  usage: string;
 }
 
 function createDraftFromProduct(p: Product): ProductDraft {
@@ -154,6 +170,10 @@ function createDraftFromProduct(p: Product): ProductDraft {
     limitedTotal: p.limited?.total ?? 150,
     limitedLeft: p.limited?.left ?? p.stock,
     limitedNo: p.limited?.no ?? '001',
+    origin: p.origin ?? "Côte d'Ivoire",
+    bioCert: p.bioCert ?? '100 % Agriculture Biologique',
+    intensity: p.intensity ?? 'Aromatique & équilibrée',
+    usage: p.usage ?? 'Cuisine quotidienne, grillades et marinades',
   };
 }
 
@@ -165,7 +185,14 @@ function createEmptyDraft(brand: BrandId): ProductDraft {
     sub: '',
     shape: SHAPES_BY_BRAND[brand][0],
     c: BRANDS[brand].color,
-    image: brand === 'essence' ? '/images/products/e1.png' : brand === 'hair' ? '/images/products/h1.png' : '/images/products/s1.png',
+    image:
+      brand === 'essence'
+        ? '/images/products/e1.png'
+        : brand === 'hair'
+          ? '/images/products/h1.png'
+          : brand === 'epices'
+            ? '/images/products/p1.svg'
+            : '/images/products/s1.png',
     badge: 'Nouveau',
     old: '',
     stock: 25,
@@ -211,6 +238,10 @@ function createEmptyDraft(brand: BrandId): ProductDraft {
     limitedTotal: 150,
     limitedLeft: 25,
     limitedNo: '001',
+    origin: "Afrique de l'Ouest",
+    bioCert: '100 % Agriculture Biologique',
+    intensity: 'Aromatique & équilibrée',
+    usage: 'Plats mijotés, marinades et grillades',
   };
 }
 
@@ -225,15 +256,120 @@ export function CatalogModule({
   notify,
 }: AdminContextProps) {
   const [localBrand, setLocalBrand] = useState<BrandId | 'all'>('all');
+  const [pimTab, setPimTab] = useState<'products' | 'categories'>('products');
   const [catFilter, setCatFilter] = useState<string>('all');
   const [stockFilter, setStockFilter] = useState<'all' | 'low' | 'out'>('all');
   const [search, setSearch] = useState('');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [draft, setDraft] = useState<ProductDraft | null>(null);
+  const [catDraft, setCatDraft] = useState<Partial<Category> & { id?: string } | null>(null);
   const [csvModalOpen, setCsvModalOpen] = useState(false);
   const [csvText, setCsvText] = useState('');
 
+  // Upload & Media library (Vercel Blob + Local)
+  const [blobConfigured, setBlobConfigured] = useState(false);
+  const [uploadedAssets, setUploadedAssets] = useState<UploadedImageAsset[]>([]);
+  const [uploadTarget, setUploadTarget] = useState<UploadTarget>('auto');
+  const [uploading, setUploading] = useState(false);
+
   const effectiveBrand = isBrandLocked ? (brandScope as BrandId) : localBrand;
+
+  useEffect(() => {
+    fetch('/api/upload')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { blobConfigured?: boolean; items?: UploadedImageAsset[] } | null) => {
+        if (data) {
+          setBlobConfigured(Boolean(data.blobConfigured));
+          setUploadedAssets(Array.isArray(data.items) ? data.items : []);
+        }
+      })
+      .catch(() => undefined);
+  }, []);
+
+  async function handleImageFileUpload(
+    file: File,
+    folder: 'products' | 'categories',
+    onSuccess: (url: string) => void
+  ) {
+    setUploading(true);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('folder', folder);
+      fd.append('target', uploadTarget);
+      const res = await fetch('/api/upload', { method: 'POST', body: fd });
+      const data = (await res.json()) as {
+        asset?: UploadedImageAsset;
+        blobConfigured?: boolean;
+        error?: string;
+      };
+      if (!res.ok || !data.asset) {
+        notify(data.error || "Échec du téléchargement de l'image.");
+        return;
+      }
+      setBlobConfigured(Boolean(data.blobConfigured));
+      setUploadedAssets((prev) => [data.asset!, ...prev]);
+      onSuccess(data.asset.url);
+      notify(
+        data.asset.provider === 'vercel-blob'
+          ? 'Image envoyée sur Vercel Blob.'
+          : 'Image enregistrée en local.'
+      );
+    } catch {
+      notify("Erreur réseau lors de l'envoi de l'image.");
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  function brandCategoriesFor(brand: BrandId, currentCat?: string): string[] {
+    const dynamic = db.categories
+      .filter((c) => c.brand === brand && c.active)
+      .sort((a, b) => a.order - b.order)
+      .map((c) => c.name);
+    const merged = Array.from(new Set([...dynamic, ...BRANDS[brand].cats, ...(currentCat ? [currentCat] : [])]));
+    return merged;
+  }
+
+  const visibleCategories = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return [...db.categories]
+      .filter((c) => {
+        if (brandScope !== 'all' && c.brand !== brandScope) return false;
+        if (effectiveBrand !== 'all' && c.brand !== effectiveBrand) return false;
+        if (q && !`${c.name} ${c.slug} ${c.description}`.toLowerCase().includes(q)) return false;
+        return true;
+      })
+      .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name, 'fr'));
+  }, [db.categories, brandScope, effectiveBrand, search]);
+
+  async function saveCategoryDraft(e: React.FormEvent) {
+    e.preventDefault();
+    if (!catDraft || !catDraft.name?.trim()) return;
+    const method = catDraft.id ? 'PUT' : 'POST';
+    const res = await adminFetch('/api/categories', {
+      method,
+      body: JSON.stringify(catDraft),
+    });
+    if (res.ok) {
+      await refreshDb();
+      notify(catDraft.id ? `Catégorie « ${catDraft.name} » mise à jour.` : `Catégorie « ${catDraft.name} » créée.`);
+      setCatDraft(null);
+    } else {
+      const err = (await res.json().catch(() => ({}))) as { error?: string };
+      notify(err.error || 'Erreur lors de la sauvegarde de la catégorie.');
+    }
+  }
+
+  async function deleteCategory(id: string, name: string) {
+    const res = await adminFetch(`/api/categories?id=${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
+    if (res.ok) {
+      await refreshDb();
+      notify(`Catégorie « ${name} » supprimée.`);
+    }
+  }
 
   useEffect(() => {
     if (focusTarget) {
@@ -350,6 +486,12 @@ export function CatalogModule({
       payload.base = Number(draft.basePrice);
       payload.li = Number(draft.li);
       payload.di = Number(draft.di);
+    } else if (draft.brand === 'epices') {
+      payload.origin = draft.origin;
+      payload.bioCert = draft.bioCert;
+      payload.intensity = draft.intensity;
+      payload.usage = draft.usage;
+      payload.variants = draft.variants.filter((v) => v.l.trim() && v.p > 0);
     } else {
       payload.price = Number(draft.price);
       payload.sizes = draft.sizes;
@@ -451,7 +593,148 @@ export function CatalogModule({
 
   return (
     <>
-      <div className="bo-toolbar">
+      <div className="bo-pim-tabs" role="tablist" aria-label="Sous-sections Catalogue">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={pimTab === 'products'}
+          className={`bo-chip${pimTab === 'products' ? ' active' : ''}`}
+          onClick={() => setPimTab('products')}
+        >
+          <Layers size={14} /> Produits ({db.products.length})
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={pimTab === 'categories'}
+          className={`bo-chip${pimTab === 'categories' ? ' active' : ''}`}
+          onClick={() => setPimTab('categories')}
+        >
+          <FolderOpen size={14} /> Catégories ({db.categories.length})
+        </button>
+        <span
+          className="bo-pill"
+          style={{
+            marginLeft: 'auto',
+            background: blobConfigured ? '#e2efea' : '#f3ece3',
+            color: blobConfigured ? '#1f5a4d' : 'var(--ink2)',
+          }}
+        >
+          {blobConfigured ? <Cloud size={12} /> : <HardDrive size={12} />}
+          {blobConfigured ? 'Vercel Blob actif' : 'Médias locaux (public/uploads)'}
+        </span>
+      </div>
+
+      {pimTab === 'categories' ? (
+        <>
+          <div className="bo-toolbar">
+            <div className="bo-toolbar-group">
+              {!isBrandLocked && (
+                <>
+                  <button
+                    type="button"
+                    className={`bo-chip ${effectiveBrand === 'all' ? 'active' : ''}`}
+                    onClick={() => setLocalBrand('all')}
+                  >
+                    Toutes ({db.categories.length})
+                  </button>
+                  {BRAND_ORDER.map((b) => (
+                    <button
+                      key={b}
+                      type="button"
+                      className={`bo-chip ${effectiveBrand === b ? 'active' : ''}`}
+                      onClick={() => setLocalBrand(b)}
+                    >
+                      {BRANDS[b].name}
+                    </button>
+                  ))}
+                </>
+              )}
+            </div>
+            <div className="bo-toolbar-group">
+              <div className="bo-search-box">
+                <Search size={14} color="#7A6F66" />
+                <input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Rechercher une catégorie…"
+                />
+              </div>
+              <button
+                type="button"
+                className="bo-btn bo-btn-primary bo-btn-sm"
+                onClick={() =>
+                  setCatDraft({
+                    brand: effectiveBrand === 'all' ? 'essence' : effectiveBrand,
+                    name: '',
+                    description: '',
+                    image: '/images/products/e1.png',
+                    active: true,
+                    featured: false,
+                    order: db.categories.length + 1,
+                  })
+                }
+              >
+                <Plus size={14} /> Nouvelle catégorie
+              </button>
+            </div>
+          </div>
+
+          <div className="bo-cat-grid">
+            {visibleCategories.map((cat) => {
+              const b = BRANDS[cat.brand];
+              const count = db.products.filter(
+                (p) => p.brand === cat.brand && p.cat === cat.name
+              ).length;
+              return (
+                <div key={cat.id} className="bo-cat-card">
+                  <div className="bo-cat-media">
+                    <img src={cat.image} alt={cat.name} />
+                    <span className="bo-pill" style={{ background: b.soft, color: b.color }}>
+                      {b.name}
+                    </span>
+                  </div>
+                  <div className="bo-cat-body">
+                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center' }}>
+                      <b>{cat.name}</b>
+                      <span className={`bo-pill ${cat.active ? 'ok' : 'warn'}`}>
+                        {cat.active ? 'Actif' : 'Masqué'}
+                      </span>
+                    </div>
+                    <p className="muted" style={{ fontSize: 12.5 }}>
+                      {cat.description}
+                    </p>
+                    <div className="bo-cat-foot">
+                      <small className="muted">
+                        {count} produit{count > 1 ? 's' : ''} · /{cat.slug}
+                      </small>
+                      <div style={{ display: 'flex', gap: 6 }}>
+                        <button
+                          type="button"
+                          className="bo-btn bo-btn-sm"
+                          onClick={() => setCatDraft({ ...cat })}
+                        >
+                          <Edit3 size={13} /> Éditer
+                        </button>
+                        <button
+                          type="button"
+                          className="bo-btn bo-btn-danger bo-btn-sm"
+                          onClick={() => deleteCategory(cat.id, cat.name)}
+                          aria-label={`Supprimer ${cat.name}`}
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="bo-toolbar">
         <div className="bo-toolbar-group">
           {!isBrandLocked && (
             <>
@@ -492,7 +775,7 @@ export function CatalogModule({
         </div>
 
         <div className="bo-toolbar-group">
-          <div className="bo-search-box" style={{ minWidth: 190 }}>
+          <div className="bo-search-box">
             <Search size={14} color="#7A6F66" />
             <input
               value={search}
@@ -670,7 +953,7 @@ export function CatalogModule({
           <form className="bo-drawer" onClick={(e) => e.stopPropagation()} onSubmit={saveDraft}>
             <div className="bo-drawer-head">
               <div>
-                <div className="eyebrow">Fiche PIM · {BRANDS[draft.brand].name}</div>
+                <div className="eyebrow">Fiche produit {BRANDS[draft.brand].name}</div>
                 <h2 style={{ fontSize: 26 }}>
                   {draft.id ? `Modifier : ${draft.name}` : 'Nouvelle création catalogue'}
                 </h2>
@@ -704,6 +987,21 @@ export function CatalogModule({
                           cat: BRANDS[b].cats[0],
                           shape: SHAPES_BY_BRAND[b][0],
                           c: BRANDS[b].color,
+                          image:
+                            b === 'essence'
+                              ? '/images/products/e1.png'
+                              : b === 'hair'
+                                ? '/images/products/h1.png'
+                                : b === 'epices'
+                                  ? '/images/products/p1.svg'
+                                  : '/images/products/s1.png',
+                          variants:
+                            b === 'epices'
+                              ? [
+                                  { l: '80 g · Pot verre', p: 4500 },
+                                  { l: '150 g · Pot verre', p: 7500 },
+                                ]
+                              : draft.variants,
                         });
                       }}
                     >
@@ -720,8 +1018,10 @@ export function CatalogModule({
                       value={draft.cat}
                       onChange={(e) => setDraft({ ...draft, cat: e.target.value })}
                     >
-                      {BRANDS[draft.brand].cats.map((c) => (
-                        <option key={c}>{c}</option>
+                      {brandCategoriesFor(draft.brand, draft.cat).map((c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
                       ))}
                     </select>
                   </div>
@@ -741,18 +1041,68 @@ export function CatalogModule({
                       placeholder="ex. Eau de parfum"
                     />
                   </div>
-                  <div className="bo-field">
-                    <label>Image studio</label>
-                    <select
-                      value={draft.image}
-                      onChange={(e) => setDraft({ ...draft, image: e.target.value })}
-                    >
-                      {STUDIO_IMAGES.map((img) => (
-                        <option key={img} value={img}>
-                          {img.replace('/images/products/', '')}
-                        </option>
-                      ))}
-                    </select>
+                  <div className="bo-field full">
+                    <label>Image produit (Upload local / Vercel Blob ou Studio)</label>
+                    <div className="bo-upload-box">
+                      <img src={draft.image} alt={draft.name || 'Aperçu'} className="bo-upload-preview" />
+                      <div className="bo-upload-controls">
+                        <div className="bo-upload-row">
+                          <label className="bo-btn bo-btn-primary bo-btn-sm" style={{ cursor: 'pointer' }}>
+                            <Upload size={13} />{' '}
+                            {uploading ? 'Téléchargement…' : 'Télécharger une image'}
+                            <input
+                              type="file"
+                              accept="image/png,image/jpeg,image/webp,image/avif,image/gif"
+                              style={{ display: 'none' }}
+                              disabled={uploading}
+                              onChange={async (e) => {
+                                const f = e.target.files?.[0];
+                                e.target.value = '';
+                                if (f) {
+                                  await handleImageFileUpload(f, 'products', (url) =>
+                                    setDraft((cur) => (cur ? { ...cur, image: url } : cur))
+                                  );
+                                }
+                              }}
+                            />
+                          </label>
+                          <select
+                            className="bo-select"
+                            value={uploadTarget}
+                            onChange={(e) => setUploadTarget(e.target.value as UploadTarget)}
+                            aria-label="Destination du stockage"
+                          >
+                            <option value="auto">
+                              {blobConfigured ? 'Auto (Vercel Blob)' : 'Auto (Local)'}
+                            </option>
+                            <option value="local">Local uniquement</option>
+                            {blobConfigured && <option value="blob">Vercel Blob</option>}
+                          </select>
+                        </div>
+                        <div className="bo-upload-row">
+                          <select
+                            value={draft.image}
+                            onChange={(e) => setDraft({ ...draft, image: e.target.value })}
+                            aria-label="Choisir une image enregistrée"
+                          >
+                            {uploadedAssets.map((a) => (
+                              <option key={a.url} value={a.url}>
+                                [{a.provider === 'vercel-blob' ? 'Blob' : 'Local'}] {a.filename}
+                              </option>
+                            ))}
+                            {STUDIO_IMAGES.map((img) => (
+                              <option key={img} value={img}>
+                                Studio · {img.replace('/images/products/', '')}
+                              </option>
+                            ))}
+                            {!STUDIO_IMAGES.includes(draft.image) &&
+                              !uploadedAssets.some((a) => a.url === draft.image) && (
+                                <option value={draft.image}>{draft.image}</option>
+                              )}
+                          </select>
+                        </div>
+                      </div>
+                    </div>
                   </div>
                   <div className="bo-field">
                     <label>Badge</label>
@@ -813,7 +1163,7 @@ export function CatalogModule({
               {draft.brand === 'essence' && (
                 <div className="bo-card" style={{ padding: 16, borderLeft: `4px solid ${BRANDS.essence.color}` }}>
                   <div className="eyebrow" style={{ color: BRANDS.essence.color, marginBottom: 10 }}>
-                    Attributs Rak&apos;Essence · Pyramide &amp; Contenances
+                    Pyramide &amp; Contenances
                   </div>
                   <div className="bo-form-grid">
                     <div className="bo-field">
@@ -884,7 +1234,7 @@ export function CatalogModule({
                     </div>
                     <div style={{ display: 'grid', gap: 8 }}>
                       {draft.variants.map((v, idx) => (
-                        <div key={idx} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr auto', gap: 8 }}>
+                        <div key={idx} className="bo-variant-row">
                           <input
                             value={v.l}
                             placeholder="ex. 50 ml"
@@ -928,7 +1278,7 @@ export function CatalogModule({
               {draft.brand === 'hair' && (
                 <div className="bo-card" style={{ padding: 16, borderLeft: `4px solid ${BRANDS.hair.color}` }}>
                   <div className="eyebrow" style={{ color: BRANDS.hair.color, marginBottom: 10 }}>
-                    Attributs Rak Hair · Matrice Longueur × Densité
+                    Longueur &amp; Densité
                   </div>
                   <div className="bo-form-grid">
                     <div className="bo-field">
@@ -1036,7 +1386,7 @@ export function CatalogModule({
               {draft.brand === 'sandale' && (
                 <div className="bo-card" style={{ padding: 16, borderLeft: `4px solid ${BRANDS.sandale.color}` }}>
                   <div className="eyebrow" style={{ color: BRANDS.sandale.color, marginBottom: 10 }}>
-                    Attributs Mo Sandale · Pointures &amp; Série limitée
+                    Pointures &amp; Série limitée
                   </div>
                   <div className="bo-form-grid">
                     <div className="bo-field">
@@ -1138,6 +1488,100 @@ export function CatalogModule({
                         </div>
                       </>
                     )}
+                  </div>
+                </div>
+              )}
+
+              {draft.brand === 'epices' && (
+                <div className="bo-card" style={{ padding: 16, borderLeft: `4px solid ${BRANDS.epices.color}` }}>
+                  <div className="eyebrow" style={{ color: BRANDS.epices.color, marginBottom: 10 }}>
+                    Origine Bio &amp; Conditionnements
+                  </div>
+                  <div className="bo-form-grid">
+                    <div className="bo-field">
+                      <label>Origine / Terroir</label>
+                      <input
+                        value={draft.origin}
+                        onChange={(e) => setDraft({ ...draft, origin: e.target.value })}
+                      />
+                    </div>
+                    <div className="bo-field">
+                      <label>Certification</label>
+                      <input
+                        value={draft.bioCert}
+                        onChange={(e) => setDraft({ ...draft, bioCert: e.target.value })}
+                      />
+                    </div>
+                    <div className="bo-field">
+                      <label>Intensité aromatique</label>
+                      <input
+                        value={draft.intensity}
+                        onChange={(e) => setDraft({ ...draft, intensity: e.target.value })}
+                      />
+                    </div>
+                    <div className="bo-field">
+                      <label>Usage culinaire</label>
+                      <input
+                        value={draft.usage}
+                        onChange={(e) => setDraft({ ...draft, usage: e.target.value })}
+                      />
+                    </div>
+                  </div>
+                  <div style={{ marginTop: 12 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                      <label style={{ fontSize: 11.5, fontWeight: 600 }}>Formats / Poids &amp; prix (FCFA)</label>
+                      <button
+                        type="button"
+                        className="bo-btn bo-btn-sm"
+                        onClick={() =>
+                          setDraft({
+                            ...draft,
+                            variants: [...draft.variants, { l: '250 g · Sachet bio', p: 11500 }],
+                          })
+                        }
+                      >
+                        + Format
+                      </button>
+                    </div>
+                    <div style={{ display: 'grid', gap: 8 }}>
+                      {draft.variants.map((v, idx) => (
+                        <div key={idx} className="bo-variant-row">
+                          <input
+                            value={v.l}
+                            placeholder="ex. 80 g · Pot verre"
+                            style={{ background: '#fff', border: '1px solid var(--line)', borderRadius: 8, padding: '7px 10px' }}
+                            onChange={(e) => {
+                              const next = [...draft.variants];
+                              next[idx] = { ...next[idx], l: e.target.value };
+                              setDraft({ ...draft, variants: next });
+                            }}
+                          />
+                          <input
+                            type="number"
+                            value={v.p}
+                            style={{ background: '#fff', border: '1px solid var(--line)', borderRadius: 8, padding: '7px 10px' }}
+                            onChange={(e) => {
+                              const next = [...draft.variants];
+                              next[idx] = { ...next[idx], p: Number(e.target.value) };
+                              setDraft({ ...draft, variants: next });
+                            }}
+                          />
+                          <button
+                            type="button"
+                            className="bo-btn bo-btn-danger bo-btn-sm"
+                            disabled={draft.variants.length <= 1}
+                            onClick={() =>
+                              setDraft({
+                                ...draft,
+                                variants: draft.variants.filter((_, i) => i !== idx),
+                              })
+                            }
+                          >
+                            <X size={13} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 </div>
               )}
@@ -1280,6 +1724,149 @@ export function CatalogModule({
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Closing products fragment */}
+      </>
+      )}
+
+      {/* Category Create/Edit Drawer */}
+      {catDraft && (
+        <div className="bo-drawer-backdrop" onClick={() => setCatDraft(null)}>
+          <form className="bo-drawer" onClick={(e) => e.stopPropagation()} onSubmit={saveCategoryDraft}>
+            <div className="bo-drawer-head">
+              <div>
+                <div className="eyebrow">Taxonomie &amp; Catégories</div>
+                <h2 style={{ fontSize: 24 }}>
+                  {catDraft.id ? `Modifier : ${catDraft.name}` : 'Nouvelle catégorie'}
+                </h2>
+              </div>
+              <button
+                type="button"
+                className="bo-icon-btn"
+                onClick={() => setCatDraft(null)}
+                aria-label="Fermer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="bo-drawer-body">
+              <div className="bo-card" style={{ padding: 16 }}>
+                <div className="bo-form-grid">
+                  <div className="bo-field">
+                    <label>Marque</label>
+                    <select
+                      value={catDraft.brand ?? 'essence'}
+                      onChange={(e) =>
+                        setCatDraft({ ...catDraft, brand: e.target.value as BrandId })
+                      }
+                    >
+                      {BRAND_ORDER.map((b) => (
+                        <option key={b} value={b}>
+                          {BRANDS[b].name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="bo-field">
+                    <label>Nom de la catégorie</label>
+                    <input
+                      required
+                      value={catDraft.name ?? ''}
+                      onChange={(e) => setCatDraft({ ...catDraft, name: e.target.value })}
+                      placeholder="ex. Élixirs rares"
+                    />
+                  </div>
+                  <div className="bo-field">
+                    <label>Ordre d&apos;affichage</label>
+                    <input
+                      type="number"
+                      min={1}
+                      value={catDraft.order ?? 1}
+                      onChange={(e) => setCatDraft({ ...catDraft, order: Number(e.target.value) })}
+                    />
+                  </div>
+                  <div className="bo-field" style={{ justifyContent: 'flex-end' }}>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: 8, textTransform: 'none', letterSpacing: 0 }}>
+                      <input
+                        type="checkbox"
+                        checked={catDraft.active ?? true}
+                        onChange={(e) => setCatDraft({ ...catDraft, active: e.target.checked })}
+                      />
+                      Catégorie active sur le site
+                    </label>
+                  </div>
+                  <div className="bo-field full">
+                    <label>Description</label>
+                    <textarea
+                      rows={3}
+                      value={catDraft.description ?? ''}
+                      onChange={(e) => setCatDraft({ ...catDraft, description: e.target.value })}
+                    />
+                  </div>
+                  <div className="bo-field full">
+                    <label>Visuel de la catégorie (Upload local / Vercel Blob)</label>
+                    <div className="bo-upload-box">
+                      <img
+                        src={catDraft.image || '/images/products/e1.png'}
+                        alt={catDraft.name || 'Catégorie'}
+                        className="bo-upload-preview"
+                      />
+                      <div className="bo-upload-controls">
+                        <div className="bo-upload-row">
+                          <label className="bo-btn bo-btn-primary bo-btn-sm" style={{ cursor: 'pointer' }}>
+                            <ImageIcon size={13} />{' '}
+                            {uploading ? 'Envoi…' : 'Télécharger image'}
+                            <input
+                              type="file"
+                              accept="image/png,image/jpeg,image/webp,image/avif,image/gif"
+                              style={{ display: 'none' }}
+                              disabled={uploading}
+                              onChange={async (e) => {
+                                const f = e.target.files?.[0];
+                                e.target.value = '';
+                                if (f) {
+                                  await handleImageFileUpload(f, 'categories', (url) =>
+                                    setCatDraft((cur) => (cur ? { ...cur, image: url } : cur))
+                                  );
+                                }
+                              }}
+                            />
+                          </label>
+                        </div>
+                        <select
+                          value={catDraft.image || '/images/products/e1.png'}
+                          onChange={(e) => setCatDraft({ ...catDraft, image: e.target.value })}
+                        >
+                          {uploadedAssets.map((a) => (
+                            <option key={a.url} value={a.url}>
+                              [{a.provider === 'vercel-blob' ? 'Blob' : 'Local'}] {a.filename}
+                            </option>
+                          ))}
+                          {STUDIO_IMAGES.map((img) => (
+                            <option key={img} value={img}>
+                              Studio · {img.replace('/images/products/', '')}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="bo-drawer-foot">
+              <button type="button" className="bo-btn" onClick={() => setCatDraft(null)}>
+                Annuler
+              </button>
+              <button type="submit" className="bo-btn bo-btn-primary">
+                {catDraft.id ? 'Enregistrer' : 'Créer la catégorie'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </>

@@ -194,7 +194,7 @@ export function OrdersModule({
             <option value="multi">Multi-marques (Look)</option>
             <option value="mono">Mono-marque</option>
           </select>
-          <div className="bo-search-box" style={{ minWidth: 200 }}>
+          <div className="bo-search-box">
             <Search size={14} color="#7A6F66" />
             <input
               value={search}
@@ -406,7 +406,7 @@ export function OrdersModule({
               {/* Partial fulfillment per line */}
               <div className="bo-card" style={{ padding: 16 }}>
                 <div className="eyebrow" style={{ marginBottom: 8 }}>
-                  Préparation &amp; expédition partielle par ligne (BO-03)
+                  Préparation &amp; expédition partielle par ligne
                 </div>
                 <div style={{ display: 'grid', gap: 10 }}>
                   {selectedOrder.items.map((item, idx) => (
@@ -651,7 +651,7 @@ export function OrdersModule({
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 18, marginBottom: 18 }}>
+            <div className="bo-invoice-meta-grid">
               <div>
                 <div className="eyebrow">Destinataire</div>
                 <b>{selectedOrder.customerName}</b>

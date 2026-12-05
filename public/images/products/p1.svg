@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" fill="none">
+  <defs>
+    <linearGradient id="bg1" x1="0" y1="0" x2="800" y2="800" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F7F4E8"/>
+      <stop offset="100%" stop-color="#E4DFC8"/>
+    </linearGradient>
+    <linearGradient id="jar1" x1="250" y1="220" x2="550" y2="620" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F4B83A"/>
+      <stop offset="55%" stop-color="#D98218"/>
+      <stop offset="100%" stop-color="#A6530C"/>
+    </linearGradient>
+    <linearGradient id="lid1" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#8C5828"/>
+      <stop offset="50%" stop-color="#B67B42"/>
+      <stop offset="100%" stop-color="#6F411B"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="800" fill="url(#bg1)"/>
+  <ellipse cx="400" cy="640" rx="210" ry="34" fill="#3D311E" fill-opacity="0.16"/>
+  <!-- Organic leaves behind -->
+  <path d="M235 555 C165 480, 175 390, 260 415 C270 475, 262 525, 235 555 Z" fill="#4D6B2A" fill-opacity="0.88"/>
+  <path d="M565 535 C635 465, 620 380, 540 410 C532 468, 540 508, 565 535 Z" fill="#688B38" fill-opacity="0.82"/>
+  <!-- Wooden lid -->
+  <rect x="296" y="160" width="208" height="62" rx="16" fill="url(#lid1)"/>
+  <rect x="316" y="216" width="168" height="24" rx="6" fill="#5D3718"/>
+  <!-- Glass body -->
+  <rect x="242" y="236" width="316" height="390" rx="48" fill="#FFFDF8" stroke="#D3C4A8" stroke-width="4"/>
+  <path d="M256 320 C310 296, 490 296, 544 320 L544 584 C544 604 528 614 508 614 L292 614 C272 614 256 604 256 584 Z" fill="url(#jar1)"/>
+  <!-- Glass highlight -->
+  <rect x="274" y="264" width="28" height="320" rx="14" fill="#FFFFFF" fill-opacity="0.34"/>
+  <!-- Minimalist luxury label -->
+  <rect x="292" y="378" width="216" height="168" rx="14" fill="#FAF6EE" stroke="#C8B48A" stroke-width="2"/>
+  <circle cx="400" cy="414" r="14" fill="#ECF2E4" stroke="#4D6B2A" stroke-width="2"/>
+  <path d="M400 422 C394 414, 396 406, 405 406 C407 413, 404 419, 400 422 Z" fill="#4D6B2A"/>
+  <text x="400" y="460" text-anchor="middle" fill="#2A2118" font-family="system-ui, sans-serif" font-size="22" font-weight="700" letter-spacing="2">CURCUMA OR</text>
+  <text x="400" y="488" text-anchor="middle" fill="#4D6B2A" font-family="system-ui, sans-serif" font-size="13" font-weight="600" letter-spacing="3">100% BIO · RAK'NE</text>
+  <line x1="340" y1="508" x2="460" y2="508" stroke="#C9A56A" stroke-width="1.5"/>
+  <text x="400" y="530" text-anchor="middle" fill="#7A6F66" font-family="system-ui, sans-serif" font-size="12">GINGEMBRE &amp; POIVRE NOIR</text>
+  <!-- Spill mound of golden turmeric -->
+  <path d="M485 636 Q550 578 625 636 Z" fill="#E69A22"/>
+  <circle cx="515" cy="640" r="8" fill="#6C3312"/>
+  <circle cx="534" cy="645" r="6" fill="#422616"/>
+</svg>

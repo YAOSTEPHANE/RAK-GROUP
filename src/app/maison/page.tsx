@@ -37,13 +37,13 @@ export default function MaisonPage() {
     <div className="container" style={{ paddingBottom: 80 }}>
       <div className="page-title">
         <div className="eyebrow" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-          <Crown size={12} color="#B08D57" /> Une seule maison, trois univers
+          <Crown size={12} color="#B08D57" /> Une seule maison, quatre univers
         </div>
-        <h1>La Maison Rak Group</h1>
+        <h1>La Maison Rak&apos;ne — Belle Allure</h1>
         <p className="muted" style={{ marginTop: 10, maxWidth: 660 }}>
-          Née pour simplifier et sublimer le quotidien comme les grandes cérémonies, Rak Group réunit
-          trois maisons complémentaires — se parfumer, se coiffer, se chausser — dans une expérience
-          unifiée : un compte unique, un seul panier et un seul paiement.
+          Née pour simplifier et sublimer le quotidien comme les grandes cérémonies, Rak&apos;ne réunit
+          quatre maisons complémentaires — se parfumer, se coiffer, se chausser et cuisiner 100 % bio —
+          dans une expérience unifiée : un compte unique, un seul panier et un seul paiement.
         </p>
       </div>
 
@@ -90,13 +90,13 @@ export default function MaisonPage() {
         </div>
       </section>
 
-      {/* Three Houses */}
+      {/* Four Houses */}
       <section style={{ marginTop: 54 }}>
         <div className="section-head" style={{ marginBottom: 22 }}>
           <div>
-            <div className="eyebrow">Nos trois signatures</div>
+            <div className="eyebrow">Nos quatre signatures</div>
             <h2>
-              Trois savoir-faire, <em>une maison</em>
+              Quatre savoir-faire, <em>une maison</em>
             </h2>
           </div>
         </div>
@@ -110,9 +110,14 @@ export default function MaisonPage() {
                 className="ucard"
                 style={{ background: brand.dark }}
               >
-                <img src={`/images/brands/${b}.png`} alt={brand.name} className="ucard-img" />
+                <img src={brand.cover} alt={brand.name} className="ucard-img" />
                 <div className="ucard-scrim" />
-                <span className="zone">{brand.verb}</span>
+                <div className="ucard-top-row">
+                  <span className="zone">{brand.verb}</span>
+                  <span className={`ucard-brand-logo is-${b}`}>
+                    <img src={brand.logo} alt={`Logo ${brand.name}`} />
+                  </span>
+                </div>
                 <h3>{brand.name}</h3>
                 <p>{brand.desc}</p>
                 <span className="go">

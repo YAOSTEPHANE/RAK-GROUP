@@ -17,6 +17,7 @@ import {
   Package,
   RefreshCw,
   Search,
+  Settings,
   ShieldCheck,
   ShoppingBag,
   Sparkles,
@@ -24,7 +25,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { BRANDS, BRAND_ORDER } from '@/data/seed';
+import { BRANDS, BRAND_ORDER, MAIN_BRAND } from '@/data/seed';
 import { ROLE_CONFIG, canAccessModule, computeAnalytics, getRoleBrandScope } from '@/lib/admin-helpers';
 import { formatFcfa } from '@/lib/pricing';
 import { useMarketplace } from '@/components/MarketplaceContext';
@@ -44,6 +45,7 @@ import { CustomersModule } from './CustomersModule';
 import { SavModule } from './SavModule';
 import { ContentModule } from './ContentModule';
 import { TeamSecurityModule } from './TeamSecurityModule';
+import { SettingsModule } from './SettingsModule';
 
 export interface AdminContextProps {
   db: StoreDb;
@@ -109,6 +111,11 @@ const MODULE_META: Record<
     section: 'Administration',
     icon: <ShieldCheck size={18} />,
   },
+  settings: {
+    label: 'Paramètres',
+    section: 'Administration',
+    icon: <Settings size={18} />,
+  },
 };
 
 export function AdminShell({ initialDb }: { initialDb: StoreDb }) {
@@ -141,21 +148,25 @@ export function AdminShell({ initialDb }: { initialDb: StoreDb }) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
+  const roleDef = ROLE_CONFIG[activeRole] ?? ROLE_CONFIG.super_admin;
+  const activeMeta = MODULE_META[activeModule] ?? MODULE_META.overview;
   const lockedScope = getRoleBrandScope(activeRole);
   const isBrandLocked = lockedScope !== 'all';
   const brandScope: BrandId | 'all' = isBrandLocked ? lockedScope : selectedBrandScope;
+  const lockedBrand = isBrandLocked ? BRANDS[brandScope as BrandId] : undefined;
 
   const currentStaffUser = useMemo(
     () => db.staffUsers.find((u) => u.role === activeRole) ?? db.staffUsers[0],
     [db.staffUsers, activeRole]
   );
-  const activeActorName = currentStaffUser?.name ?? ROLE_CONFIG[activeRole].label;
+  const activeActorName = currentStaffUser?.name ?? roleDef.label;
 
   useEffect(() => {
     if (!canAccessModule(activeRole, activeModule)) {
-      setActiveModule(ROLE_CONFIG[activeRole].modules[0] ?? 'overview');
+      const fallbackModule = roleDef.modules.find((m) => Boolean(MODULE_META[m])) ?? 'overview';
+      setActiveModule(fallbackModule);
     }
-  }, [activeRole, activeModule]);
+  }, [activeRole, activeModule, roleDef]);
 
   const adminFetch = useCallback(
     async (url: string, init: RequestInit = {}) => {
@@ -321,7 +332,9 @@ export function AdminShell({ initialDb }: { initialDb: StoreDb }) {
     notify: (msg) => notify(msg),
   };
 
-  const allowedModules = ROLE_CONFIG[activeRole].modules;
+  const allowedModules = (roleDef.modules ?? []).filter(
+    (m): m is AdminModuleId => Boolean(MODULE_META[m])
+  );
   const sections: Array<'Opérations' | 'Croissance' | 'Administration'> = [
     'Opérations',
     'Croissance',
@@ -340,12 +353,12 @@ export function AdminShell({ initialDb }: { initialDb: StoreDb }) {
       <aside className={`bo-sidebar ${mobileMenuOpen ? 'mobile-open' : ''}`}>
         <div className="bo-side-head">
           <div className="bo-brand-lockup">
-            <span className="bo-brand-crest">
-              <Crown size={18} />
+            <span className="bo-brand-crest bo-brand-crest-logo">
+              <img src={MAIN_BRAND.logo} alt={MAIN_BRAND.fullName} />
             </span>
             {!collapsed && (
               <div>
-                <b>RAK GROUP</b>
+                <b>{MAIN_BRAND.name}</b>
                 <small>Back-office</small>
               </div>
             )}
@@ -378,13 +391,13 @@ export function AdminShell({ initialDb }: { initialDb: StoreDb }) {
               <kbd>⌘K</kbd>
             </button>
 
-            {isBrandLocked ? (
+            {isBrandLocked && lockedBrand ? (
               <div
                 className="bo-side-locked"
-                style={{ borderColor: `${BRANDS[brandScope as BrandId].color}66` }}
+                style={{ borderColor: `${lockedBrand.color}66` }}
               >
-                <Lock size={12} color={BRANDS[brandScope as BrandId].color} />
-                <span>Périmètre : {BRANDS[brandScope as BrandId].name}</span>
+                <Lock size={12} color={lockedBrand.color} />
+                <span>Périmètre : {lockedBrand.name}</span>
               </div>
             ) : (
               <div className="bo-side-scope" role="group" aria-label="Filtre rapide univers">
@@ -404,7 +417,7 @@ export function AdminShell({ initialDb }: { initialDb: StoreDb }) {
                     title={BRANDS[b].name}
                   >
                     <i style={{ background: BRANDS[b].color }} />
-                    {BRANDS[b].name.replace("Rak'Essence", 'Essence').replace('Rak Hair', 'Hair').replace('Mo Sandale', 'Sandale')}
+                    {BRANDS[b].shortName}
                   </button>
                 ))}
               </div>
@@ -414,13 +427,14 @@ export function AdminShell({ initialDb }: { initialDb: StoreDb }) {
 
         <nav className="bo-nav" aria-label="Modules back-office">
           {sections.map((section) => {
-            const mods = allowedModules.filter((m) => MODULE_META[m].section === section);
+            const mods = allowedModules.filter((m) => MODULE_META[m]?.section === section);
             if (!mods.length) return null;
             return (
               <React.Fragment key={section}>
                 {!collapsed && <div className="bo-nav-section">{section}</div>}
                 {mods.map((m) => {
                   const meta = MODULE_META[m];
+                  if (!meta) return null;
                   const badge = badges[m];
                   return (
                     <button
@@ -468,7 +482,7 @@ export function AdminShell({ initialDb }: { initialDb: StoreDb }) {
             </div>
           )}
 
-          <div className="bo-user-card" title={`${activeActorName} · ${ROLE_CONFIG[activeRole].label}`}>
+          <div className="bo-user-card" title={`${activeActorName} · ${roleDef.label}`}>
             <div className="bo-user-avatar-wrap">
               <div className="bo-user-avatar">
                 {activeActorName
@@ -483,7 +497,7 @@ export function AdminShell({ initialDb }: { initialDb: StoreDb }) {
               <div style={{ minWidth: 0, flex: 1 }}>
                 <b>{activeActorName}</b>
                 <small style={{ color: 'var(--gold2)' }}>
-                  {ROLE_CONFIG[activeRole].shortLabel}
+                  {roleDef.shortLabel}
                 </small>
               </div>
             )}
@@ -515,15 +529,15 @@ export function AdminShell({ initialDb }: { initialDb: StoreDb }) {
             </button>
             <div className="bo-topbar-title">
               <nav className="bo-breadcrumb" aria-label="Fil d'Ariane">
-                <span>Rak Group</span>
+                <span>Rak&apos;ne</span>
                 <span aria-hidden="true">/</span>
-                <span>{MODULE_META[activeModule].section}</span>
+                <span>{activeMeta.section}</span>
                 <span aria-hidden="true">/</span>
                 <span className="bo-breadcrumb-scope">
-                  {brandScope === 'all' ? 'Groupe (3 univers)' : BRANDS[brandScope].name}
+                  {brandScope === 'all' ? 'Groupe (4 univers)' : BRANDS[brandScope]?.name ?? 'Groupe'}
                 </span>
               </nav>
-              <h1>{MODULE_META[activeModule].label}</h1>
+              <h1>{activeMeta.label}</h1>
             </div>
           </div>
 
@@ -565,17 +579,17 @@ export function AdminShell({ initialDb }: { initialDb: StoreDb }) {
               )}
             </div>
 
-            {isBrandLocked ? (
+            {isBrandLocked && lockedBrand ? (
               <span
                 className="bo-scope-pill"
                 style={{
-                  borderColor: BRANDS[brandScope as BrandId].color,
-                  color: BRANDS[brandScope as BrandId].color,
+                  borderColor: lockedBrand.color,
+                  color: lockedBrand.color,
                 }}
                 title="Périmètre verrouillé selon votre rôle manager de marque"
               >
                 <Lock size={13} />
-                {BRANDS[brandScope as BrandId].name}
+                {lockedBrand.name}
               </span>
             ) : (
               <select
@@ -666,6 +680,18 @@ export function AdminShell({ initialDb }: { initialDb: StoreDb }) {
               )}
             </div>
 
+            {canAccessModule(activeRole, 'settings') && (
+              <button
+                type="button"
+                className={`bo-icon-btn${activeModule === 'settings' ? ' is-active' : ''}`}
+                onClick={() => setActiveModule('settings')}
+                aria-label="Paramètres"
+                title="Paramètres de la boutique"
+              >
+                <Settings size={16} />
+              </button>
+            )}
+
             <button
               type="button"
               className="bo-icon-btn"
@@ -696,6 +722,7 @@ export function AdminShell({ initialDb }: { initialDb: StoreDb }) {
               }}
             />
           )}
+          {activeModule === 'settings' && <SettingsModule {...ctxProps} />}
         </div>
       </div>
     </div>

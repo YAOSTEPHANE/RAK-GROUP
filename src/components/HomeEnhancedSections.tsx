@@ -46,8 +46,10 @@ export function MaisonStatsBand({
 }) {
   return (
     <ScrollReveal variant="up">
-      <section className="container" aria-label="Chiffres clés de la Maison Rak Group">
-        <div className="home-stats-band">
+      <section className="home-section-slot" aria-label="Chiffres clés de la Maison Rak Group">
+        <div className="container">
+          <div className="home-section-frame home-section-frame-tight">
+            <div className="home-stats-band">
           <div className="home-stat-item">
             <span className="eyebrow" style={{ color: '#E2C48B' }}>
               Satisfaction vérifiée
@@ -89,6 +91,8 @@ export function MaisonStatsBand({
             <b>24–72 h</b>
             <small>Offerte dès {formatFcfa(FREE_SHIPPING_THRESHOLD)}</small>
           </div>
+        </div>
+        </div>
         </div>
       </section>
     </ScrollReveal>
@@ -164,11 +168,11 @@ export function InteractiveRitualBuilder({
 
   return (
     <ScrollReveal variant="up">
-      <section className="section home-ritual-section">
+      <section className="home-section-slot home-ritual-section">
         <div className="container">
+          <div className="home-section-frame">
           <div className="section-head">
             <div>
-              <div className="eyebrow">Parcours signature · 3 étapes</div>
               <h2>
                 Votre rituel d&apos;allure, selon l&apos;occasion
               </h2>
@@ -211,9 +215,7 @@ export function InteractiveRitualBuilder({
                     style={{ '--brand-c': entry.brand.color } as React.CSSProperties}
                   >
                     <div className="home-ritual-step-head">
-                      <span className="home-step-num" style={{ background: entry.brand.color }}>
-                        {entry.step}
-                      </span>
+                      <span className="home-step-dot" style={{ background: entry.brand.color }} aria-hidden="true" />
                       <div>
                         <small style={{ color: entry.brand.color }}>{entry.brand.name}</small>
                         <b>{entry.zone}</b>
@@ -238,9 +240,6 @@ export function InteractiveRitualBuilder({
             </div>
 
             <aside className="home-ritual-summary">
-              <span className="eyebrow" style={{ color: '#E2C48B' }}>
-                Ensemble coordonné · {activeLook?.occasion ?? 'Haute allure'}
-              </span>
               <h3>Look {activeLook?.name ?? 'Rak Group'}</h3>
               <p>{activeLook?.description ?? 'Un trio pensé pour rayonner en une seule commande.'}</p>
 
@@ -270,6 +269,7 @@ export function InteractiveRitualBuilder({
               </Link>
             </aside>
           </div>
+        </div>
         </div>
       </section>
     </ScrollReveal>
@@ -314,8 +314,9 @@ export function LimitedEditionsSpotlight({ products }: { products: Product[] }) 
 
   return (
     <ScrollReveal variant="up">
-      <section className="section home-limited-section">
+      <section className="home-section-slot home-limited-section">
         <div className="container">
+          <div className="home-section-frame">
           <div className="section-head">
             <div>
               <div className="eyebrow" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
@@ -423,6 +424,7 @@ export function LimitedEditionsSpotlight({ products }: { products: Product[] }) 
             </div>
           </div>
         </div>
+        </div>
       </section>
     </ScrollReveal>
   );
@@ -436,8 +438,9 @@ export function SavoirFaireBentoSection() {
 
   return (
     <ScrollReveal variant="up">
-      <section className="section home-bento-section">
+      <section className="home-section-slot home-bento-section">
         <div className="container">
+          <div className="home-section-frame">
           <div className="section-head">
             <div>
               <div className="eyebrow">Atelier &amp; Transparence</div>
@@ -468,11 +471,11 @@ export function SavoirFaireBentoSection() {
             </div>
 
             <div className="home-bento-card">
-              <img src="/images/brands/hair.png" alt="Coiffures Rak Hair" />
+              <img src="/images/brands/hair.png" alt="Coiffures Rak'hair" />
               <div className="home-bento-overlay" />
               <div className="home-bento-content">
                 <span className="home-bento-tag" style={{ background: BRANDS.hair.color }}>
-                  Rak Hair · Service Conseil
+                  Rak&apos;hair · Service Conseil
                 </span>
                 <h3>Longueur &amp; densité certifiées</h3>
                 <p>
@@ -489,11 +492,11 @@ export function SavoirFaireBentoSection() {
             </div>
 
             <div className="home-bento-card">
-              <img src="/images/brands/sandale.png" alt="Chaussures Mo Sandale" />
+              <img src="/images/brands/sandale.png" alt="Chaussures Mô Sandales" />
               <div className="home-bento-overlay" />
               <div className="home-bento-content">
                 <span className="home-bento-tag" style={{ background: BRANDS.sandale.color }}>
-                  Mo Sandale · Sur-mesure
+                  Mô Sandales · Sur-mesure
                 </span>
                 <h3>Pointure juste &amp; échange offert</h3>
                 <p>
@@ -509,9 +512,6 @@ export function SavoirFaireBentoSection() {
               <img src="/images/products/e5.png" alt="Coffret cadeau signature Rak Group" />
               <div className="home-bento-overlay home-bento-overlay-strong" />
               <div className="home-bento-concierge-inner">
-                <span className="eyebrow" style={{ color: '#E2C48B' }}>
-                  Expérience Maison
-                </span>
                 <h3>Écrin cadeau &amp; carte manuscrite</h3>
                 <p>
                   Option emballage premium disponible dans votre panier unique, avec suivi en temps
@@ -522,7 +522,7 @@ export function SavoirFaireBentoSection() {
                     <ShieldCheck size={14} color="#52B79A" /> Paiement protégé 3-D Secure &amp; Mobile Money
                   </span>
                   <span>
-                    <Truck size={14} color="#E2C48B" /> Suivi centralisé pour les 3 univers
+                    <Truck size={14} color="#E2C48B" /> Suivi centralisé pour nos 4 univers
                   </span>
                   <span>
                     <Gift size={14} color="#C77DA0" /> Pack découverte remboursé en bon d&apos;achat
@@ -531,6 +531,7 @@ export function SavoirFaireBentoSection() {
               </div>
             </div>
           </div>
+        </div>
         </div>
       </section>
     </ScrollReveal>
@@ -595,9 +596,10 @@ export function PrivilegeClubAndFaqSection({
 
   return (
     <ScrollReveal variant="up">
-      <section className="section home-club-section">
+      <section className="home-section-slot home-club-section">
         <div className="container">
-          <div className="home-club-grid">
+          <div className="home-section-frame">
+            <div className="home-club-grid">
             {/* Left: Interactive Loyalty & Cercle Prive Card */}
             <div className="home-club-card">
               <div className="eyebrow" style={{ color: '#E2C48B', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
@@ -703,6 +705,7 @@ export function PrivilegeClubAndFaqSection({
               </div>
             </div>
           </div>
+        </div>
         </div>
       </section>
     </ScrollReveal>

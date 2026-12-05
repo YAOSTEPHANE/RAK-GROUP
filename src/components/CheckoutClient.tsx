@@ -17,6 +17,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { ProductArt } from '@/components/ProductArt';
+import { PaymentSecurityBadges } from '@/components/PaymentSecurityBadges';
 import { useMarketplace } from '@/components/MarketplaceContext';
 import { BRANDS } from '@/data/seed';
 import {
@@ -40,14 +41,20 @@ export function CheckoutClient({
   const router = useRouter();
   const searchParams = useSearchParams();
   const promoCode = searchParams.get('promo');
+  const rawShip = searchParams.get('ship');
+  const initialShipId: ShippingId = SHIPPING_OPTIONS.some((o) => o.id === rawShip)
+    ? (rawShip as ShippingId)
+    : 'domicile';
+  const initialGiftWrap = searchParams.get('gift') === '1';
+  const initialGiftMsg = searchParams.get('giftMsg') ?? '';
   const { cart, clearCart, notify } = useMarketplace();
 
-  const [shipId, setShipId] = useState<ShippingId>('domicile');
+  const [shipId, setShipId] = useState<ShippingId>(initialShipId);
   const [payId, setPayId] = useState<PaymentId>('momo');
   const [momoOperator, setMomoOperator] = useState('Orange Money');
   const [submitting, setSubmitting] = useState(false);
-  const [giftWrap, setGiftWrap] = useState(false);
-  const [giftMessage, setGiftMessage] = useState('');
+  const [giftWrap, setGiftWrap] = useState(initialGiftWrap);
+  const [giftMessage, setGiftMessage] = useState(initialGiftMsg);
   const [form, setForm] = useState({
     email: 'mireille.k@email.com',
     phone: '+225 07 12 34 56 78',
@@ -145,7 +152,6 @@ export function CheckoutClient({
       </div>
 
       <div className="page-title">
-        <div className="eyebrow">Commande sécurisée · 1 seul paiement</div>
         <h1>Finaliser ma commande</h1>
       </div>
 
@@ -370,6 +376,9 @@ export function CheckoutClient({
             <label className="check" style={{ marginTop: 8 }}>
               <input type="checkbox" required /> J&apos;accepte les conditions générales de vente
             </label>
+            <div style={{ marginTop: 14 }}>
+              <PaymentSecurityBadges variant="light" showHeader showTrustRow />
+            </div>
           </div>
         </form>
 
@@ -441,6 +450,9 @@ export function CheckoutClient({
           <div className="secure">
             Un seul paiement pour {totals.brands.length} marque
             {totals.brands.length > 1 ? 's' : ''} · SSL · 3-D Secure
+          </div>
+          <div style={{ marginTop: 10 }}>
+            <PaymentSecurityBadges variant="compact" showHeader={false} />
           </div>
         </aside>
       </div>

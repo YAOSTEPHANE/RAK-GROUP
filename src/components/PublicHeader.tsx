@@ -6,7 +6,6 @@ import { usePathname, useRouter } from 'next/navigation';
 import {
   ArrowRight,
   ChevronDown,
-  ChevronRight,
   Crown,
   Gift,
   Heart,
@@ -24,7 +23,7 @@ import {
   User,
   X,
 } from 'lucide-react';
-import { BRANDS, BRAND_ORDER, LOOK_PRESETS } from '@/data/seed';
+import { BRANDS, BRAND_ORDER, MAIN_BRAND } from '@/data/seed';
 import {
   FREE_SHIPPING_THRESHOLD,
   calculateTotals,
@@ -36,15 +35,14 @@ import type { BrandId, Product } from '@/lib/types';
 import { useMarketplace } from './MarketplaceContext';
 import { ProductArt } from './ProductArt';
 
-type MegaKey = BrandId | 'look' | 'maison' | null;
-
-const FEATURED_BY_BRAND: Record<BrandId, string[]> = {
-  essence: ['e1', 'e5'],
-  hair: ['h1', 'h2'],
-  sandale: ['s5', 's1'],
-};
-
-const TRENDING_QUERIES = ['Ambre Sacré', 'Body Wave', 'Soirée Dorée', 'Coffret', 'Pack Découverte'];
+const TRENDING_QUERIES = [
+  'Ambre Sacré',
+  'Body Wave',
+  'Soirée Dorée',
+  'Curcuma Or',
+  'Poivre de Penja',
+  'Coffret',
+];
 
 function formatBadgeCount(n: number): string {
   return n > 99 ? '99+' : String(n);
@@ -70,6 +68,8 @@ export function PublicHeader({
     cart,
     favs,
     cartOpen,
+    authUser,
+    logout,
     openCartDrawer,
     closeCartDrawer,
     updateQty,
@@ -80,13 +80,11 @@ export function PublicHeader({
 
   const [scrolled, setScrolled] = useState(false);
   const [tickerIdx, setTickerIdx] = useState(0);
-  const [activeMega, setActiveMega] = useState<MegaKey>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [mobileBrand, setMobileBrand] = useState<BrandId | null>('essence');
   const [query, setQuery] = useState('');
 
-  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const progressRef = useRef<HTMLSpanElement>(null);
   const prevPathnameRef = useRef(pathname);
@@ -102,15 +100,16 @@ export function PublicHeader({
       essence: products.filter((p) => p.brand === 'essence').length,
       hair: products.filter((p) => p.brand === 'hair').length,
       sandale: products.filter((p) => p.brand === 'sandale').length,
+      epices: products.filter((p) => p.brand === 'epices').length,
     }),
     [products]
   );
 
   const tickerMessages = useMemo(() => {
     const base = [
-      'Livraison offerte dès 40 000 FCFA · −10 % sur votre look complet (3 univers)',
+      'Livraison offerte dès 40 000 FCFA · −10 % dès 3 marques dans votre panier',
       'Paiement unique · Mobile Money, Carte bancaire, PayPal & 3× sans frais',
-      'Échange de pointure Mo Sandale offert · Conseil Rak Hair sous 24 h',
+      "Échange de pointure Mô Sandales offert · Conseil Rak'hair sous 24 h · Vos Épices 100% BIO",
     ];
     if (announcementBar && announcementBar.trim()) {
       return [announcementBar.trim(), ...base.slice(1)];
@@ -129,7 +128,6 @@ export function PublicHeader({
   useEffect(() => {
     if (prevPathnameRef.current !== pathname) {
       prevPathnameRef.current = pathname;
-      setActiveMega(null);
       setSearchOpen(false);
       closeCartDrawer();
       setMobileOpen(false);
@@ -156,14 +154,12 @@ export function PublicHeader({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        setActiveMega(null);
         setSearchOpen(false);
         closeCartDrawer();
         setMobileOpen(false);
       }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        setActiveMega(null);
         closeCartDrawer();
         setSearchOpen(true);
       }
@@ -178,16 +174,6 @@ export function PublicHeader({
       return () => clearTimeout(t);
     }
   }, [searchOpen]);
-
-  const openMega = (key: MegaKey) => {
-    if (closeTimer.current) clearTimeout(closeTimer.current);
-    setActiveMega(key);
-  };
-
-  const scheduleCloseMega = () => {
-    if (closeTimer.current) clearTimeout(closeTimer.current);
-    closeTimer.current = setTimeout(() => setActiveMega(null), 150);
-  };
 
   const searchResults = useMemo(() => {
     const q = normalize(query.trim());
@@ -231,15 +217,27 @@ export function PublicHeader({
             </span>
           </span>
           <div className="ux-topbar-links">
+            <Link href="/categories">Catégories</Link>
+            <span aria-hidden="true">·</span>
             <button type="button" onClick={openSizeGuide}>
               <Ruler size={12} /> Guide pointures
             </button>
             <span aria-hidden="true">·</span>
             <button type="button" onClick={() => openAdviceModal()}>
-              <MessageCircle size={12} /> Conseil Rak Hair
+              <MessageCircle size={12} /> Conseil Rak&apos;hair
             </button>
             <span aria-hidden="true">·</span>
             <Link href="/aide">Aide &amp; SAV</Link>
+            <span aria-hidden="true">·</span>
+            {authUser ? (
+              <Link href="/compte" style={{ color: '#E2C48B', fontWeight: 500 }}>
+                {authUser.fullName.split(' ')[0]}
+              </Link>
+            ) : (
+              <Link href="/connexion" style={{ color: '#E2C48B', fontWeight: 500 }}>
+                Connexion
+              </Link>
+            )}
             <span aria-hidden="true">·</span>
             <Link href="/admin">Back-office</Link>
           </div>
@@ -247,10 +245,7 @@ export function PublicHeader({
       </div>
 
       {/* Tier 2 : Ultra-Premium Sticky Header */}
-      <header
-        className={`ux-header ${scrolled ? 'is-scrolled' : ''} ${activeMega ? 'mega-open' : ''}`}
-        onMouseLeave={scheduleCloseMega}
-      >
+      <header className={`ux-header ${scrolled ? 'is-scrolled' : ''}`}>
         <div className="ux-scroll-progress" aria-hidden="true">
           <span ref={progressRef} className="ux-scroll-progress-bar" />
         </div>
@@ -267,39 +262,36 @@ export function PublicHeader({
               <Menu size={21} />
             </button>
 
-            <Link href="/" className="ux-logo" onClick={() => setActiveMega(null)}>
-              <span className="ux-logo-mark">
-                <Crown size={13} />
+            <Link href="/" className="ux-logo" aria-label={MAIN_BRAND.fullName}>
+              <span className="ux-logo-img-wrap">
+                <img
+                  src={MAIN_BRAND.logo}
+                  alt={MAIN_BRAND.fullName}
+                  className="ux-logo-img"
+                />
               </span>
-              <div>
-                <b>RAK GROUP</b>
-                <span>De la tête aux pieds</span>
+              <div className="ux-logo-text">
+                <b>{MAIN_BRAND.name}</b>
+                <span>{MAIN_BRAND.subtitle}</span>
               </div>
             </Link>
           </div>
 
-          {/* Zone 2 : Navigation ordonnée */}
+          {/* Zone 2 : Navigation directe horizontale (PC & tablette large) */}
           <nav className="ux-nav" aria-label="Menu principal">
             {BRAND_ORDER.map((b) => {
               const brand = BRANDS[b];
               const isCurrent = pathname.startsWith(`/marques/${b}`);
-              const isOpen = activeMega === b;
+              const navLabel = b === 'epices' ? 'Vos Épices' : brand.name;
               return (
-                <div
-                  key={b}
-                  className="ux-nav-item"
-                  onMouseEnter={() => openMega(b)}
-                >
+                <div key={b} className="ux-nav-item">
                   <Link
                     href={`/marques/${b}`}
-                    className={`ux-nav-link ${isCurrent ? 'is-active' : ''} ${isOpen ? 'is-open' : ''}`}
+                    className={`ux-nav-link ${isCurrent ? 'is-active' : ''}`}
                     style={{ '--brand-accent': brand.color } as React.CSSProperties}
-                    aria-expanded={isOpen}
-                    onFocus={() => openMega(b)}
                   >
                     <i className="ux-dot" style={{ background: brand.color }} />
-                    <span>{brand.name}</span>
-                    <ChevronDown size={13} className="ux-chev" />
+                    <span>{navLabel}</span>
                   </Link>
                 </div>
               );
@@ -307,13 +299,11 @@ export function PublicHeader({
 
             <span className="ux-nav-sep" aria-hidden="true" />
 
-            <div className="ux-nav-item" onMouseEnter={() => openMega('look')}>
+            <div className="ux-nav-item">
               <Link
                 href="/look"
                 className={`ux-nav-pill ${pathname === '/look' ? 'is-active' : ''}`}
                 aria-label="Composer mon look (−10 %)"
-                aria-expanded={activeMega === 'look'}
-                onFocus={() => openMega('look')}
               >
                 <Sparkles size={13} />
                 <span>Look</span>
@@ -321,7 +311,7 @@ export function PublicHeader({
               </Link>
             </div>
 
-            <div className="ux-nav-item" onMouseEnter={() => openMega(null)}>
+            <div className="ux-nav-item">
               <Link
                 href="/offres"
                 className={`ux-nav-link ${pathname === '/offres' ? 'is-active' : ''}`}
@@ -330,28 +320,22 @@ export function PublicHeader({
               </Link>
             </div>
 
-            <div className="ux-nav-item" onMouseEnter={() => openMega('maison')}>
-              <button
-                type="button"
-                className={`ux-nav-link ${activeMega === 'maison' ? 'is-open' : ''}`}
-                aria-expanded={activeMega === 'maison'}
-                onClick={() => setActiveMega(activeMega === 'maison' ? null : 'maison')}
+            <div className="ux-nav-item">
+              <Link
+                href="/maison"
+                className={`ux-nav-link ${pathname === '/maison' ? 'is-active' : ''}`}
               >
                 <span>La Maison</span>
-                <ChevronDown size={13} className="ux-chev" />
-              </button>
+              </Link>
             </div>
           </nav>
 
-          {/* Zone 3 : Outils & Panier (ordre logique : Recherche -> Favoris -> Compte -> Panier) */}
+          {/* Zone 3 : Outils & Panier */}
           <div className="ux-actions">
             <button
               type="button"
               className="ux-search-trigger"
-              onClick={() => {
-                setActiveMega(null);
-                setSearchOpen(true);
-              }}
+              onClick={() => setSearchOpen(true)}
               aria-label="Rechercher un produit"
               title="Rechercher (⌘K)"
             >
@@ -379,22 +363,19 @@ export function PublicHeader({
             </Link>
 
             <Link
-              href="/compte"
+              href={authUser ? '/compte' : '/connexion'}
               className="ux-icon-btn"
-              aria-label="Mon compte unique"
-              title="Mon compte"
+              aria-label={authUser ? `Compte connecté (${authUser.fullName})` : 'Se connecter'}
+              title={authUser ? authUser.fullName : 'Connexion / Inscription'}
             >
               <User size={19} />
-              <span className="ux-user-dot" title="Compte connecté" />
+              {authUser && <span className="ux-user-dot" title="Compte connecté" />}
             </Link>
 
             <button
               type="button"
               className="ux-cart-btn"
-              onClick={() => {
-                setActiveMega(null);
-                openCartDrawer();
-              }}
+              onClick={openCartDrawer}
               aria-label={`Ouvrir mon panier (${totals.count} article${totals.count > 1 ? 's' : ''})`}
               title="Mon panier"
             >
@@ -409,163 +390,7 @@ export function PublicHeader({
             </button>
           </div>
         </div>
-
-        {/* Desktop Mega-Menu Panel */}
-        {activeMega && (
-          <div
-            className="ux-mega"
-            onMouseEnter={() => openMega(activeMega)}
-            onMouseLeave={scheduleCloseMega}
-          >
-            <div className="container ux-mega-inner">
-              {(activeMega === 'essence' || activeMega === 'hair' || activeMega === 'sandale') && (
-                <BrandMegaContent
-                  brandId={activeMega}
-                  byId={byId}
-                  onClose={() => setActiveMega(null)}
-                  onOpenSizeGuide={() => {
-                    setActiveMega(null);
-                    openSizeGuide();
-                  }}
-                  onOpenAdvice={() => {
-                    setActiveMega(null);
-                    openAdviceModal();
-                  }}
-                />
-              )}
-
-              {activeMega === 'look' && (
-                <div className="ux-mega-look">
-                  <div className="ux-mega-col">
-                    <span className="eyebrow" style={{ color: 'var(--gold)', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                      <Sparkles size={12} /> Parcours guidé en 3 étapes
-                    </span>
-                    <h3 className="ux-mega-title">Votre allure, de la tête aux pieds</h3>
-                    <p className="muted" style={{ fontSize: 14, marginBottom: 18 }}>
-                      Associez une coiffure Rak Hair, un sillage Rak&apos;Essence et une paire Mo
-                      Sandale : <b>−10 % automatiques</b> dans votre panier unique.
-                    </p>
-                    <Link
-                      href="/look"
-                      className="btn btn-dark"
-                      onClick={() => setActiveMega(null)}
-                    >
-                      Créer mon look sur mesure <ArrowRight size={16} />
-                    </Link>
-                  </div>
-                  <div className="ux-mega-presets">
-                    <span className="ux-mega-subhead">Looks prêts à porter</span>
-                    <div className="ux-preset-grid">
-                      {(Object.keys(LOOK_PRESETS) as Array<keyof typeof LOOK_PRESETS>).map((key) => {
-                        const preset = LOOK_PRESETS[key];
-                        const pHair = byId.get(preset.hair);
-                        const pEssence = byId.get(preset.essence);
-                        const pSandale = byId.get(preset.sandale);
-                        return (
-                          <Link
-                            key={key}
-                            href={`/look?preset=${key}`}
-                            className="ux-preset-card"
-                            onClick={() => setActiveMega(null)}
-                          >
-                            <div className="ux-preset-info">
-                              <b>{preset.name}</b>
-                              <span>
-                                {pHair?.name} · {pEssence?.name}
-                              </span>
-                            </div>
-                            <div className="ux-preset-thumbs" aria-hidden="true">
-                              {[pHair, pEssence, pSandale].map(
-                                (prod, idx) =>
-                                  prod && (
-                                    <span key={`${prod.id}-${idx}`} className="ux-preset-thumb">
-                                      <ProductArt product={prod} />
-                                    </span>
-                                  )
-                              )}
-                            </div>
-                            <ChevronRight size={15} />
-                          </Link>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {activeMega === 'maison' && (
-                <div className="ux-mega-maison">
-                  <div>
-                    <span className="ux-mega-subhead">La Maison Rak Group</span>
-                    <div className="ux-maison-links">
-                      <Link href="/maison" onClick={() => setActiveMega(null)}>
-                        <b>Découvrir la Maison</b>
-                        <span>Histoire, promesse &amp; nos 3 boutiques</span>
-                      </Link>
-                      <Link href="/offres" onClick={() => setActiveMega(null)}>
-                        <b>Offres &amp; ventes privées</b>
-                        <span>Codes privilèges, ventes flash &amp; coffrets</span>
-                      </Link>
-                      <Link href="/blog" onClick={() => setActiveMega(null)}>
-                        <b>Le Journal &amp; conseils</b>
-                        <span>Rituels beauté, guides capillaires &amp; entretien</span>
-                      </Link>
-                      <Link href="/aide" onClick={() => setActiveMega(null)}>
-                        <b>Centre d&apos;aide &amp; FAQ</b>
-                        <span>Retours, échanges pointure &amp; contact</span>
-                      </Link>
-                    </div>
-                  </div>
-                  <div>
-                    <span className="ux-mega-subhead">À découvrir</span>
-                    <div className="ux-maison-links">
-                      <Link href="/produits/e5" onClick={() => setActiveMega(null)}>
-                        <b>Coffrets à offrir</b>
-                        <span>Emballage cadeau &amp; message inclus</span>
-                      </Link>
-                      <Link href="/produits/e6" onClick={() => setActiveMega(null)}>
-                        <b>Packs découverte</b>
-                        <span>6 échantillons remboursés en bon d&apos;achat</span>
-                      </Link>
-                      <Link href="/produits/s5" onClick={() => setActiveMega(null)}>
-                        <b>Séries limitées numérotées</b>
-                        <span>Petites éditions exclusives Mo Sandale</span>
-                      </Link>
-                    </div>
-                  </div>
-                  <div className="ux-maison-card">
-                    <Crown size={22} color="#C9A56A" />
-                    <h4>Un compte, un panier, un paiement</h4>
-                    <p>
-                      Commandez dans les trois maisons en une seule transaction, avec suivi
-                      centralisé et points fidélité partagés.
-                    </p>
-                    <Link href="/compte" className="link" onClick={() => setActiveMega(null)}>
-                      Accéder à mon espace →
-                    </Link>
-                  </div>
-                </div>
-              )}
-
-              <div className="ux-mega-foot">
-                <span>
-                  <Truck size={13} color="#B08D57" /> Livraison 24–72 h (offerte dès 40 000 FCFA)
-                </span>
-                <span>
-                  <ShieldCheck size={13} color="#2F6B5E" /> Paiement unique sécurisé
-                </span>
-                <span>
-                  <Sparkles size={13} color="#7A3E5C" /> Look complet 3 univers : −10 % automatiques
-                </span>
-              </div>
-            </div>
-          </div>
-        )}
       </header>
-
-      {activeMega && (
-        <div className="ux-backdrop" onClick={() => setActiveMega(null)} aria-hidden="true" />
-      )}
 
       {/* Predictive Search Spotlight Overlay */}
       {searchOpen && (
@@ -583,7 +408,7 @@ export function PublicHeader({
                 ref={searchInputRef}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Rechercher un parfum, une perruque, une sandale…"
+                placeholder="Rechercher un parfum, une perruque, une sandale, une épice bio…"
               />
               {query && (
                 <button
@@ -689,7 +514,6 @@ export function PublicHeader({
           >
             <div className="ux-drawer-head">
               <div>
-                <span className="eyebrow">Panier unique · {totals.brands.length}/3 univers</span>
                 <h3>Mon panier ({totals.count})</h3>
               </div>
               <button
@@ -702,40 +526,30 @@ export function PublicHeader({
               </button>
             </div>
 
-            {cart.length > 0 && (
-              <div className="ux-drawer-meter">
-                <div className="lm-row" style={{ marginBottom: 8 }}>
-                  {BRAND_ORDER.map((b) => (
-                    <span
-                      key={b}
-                      className={`lm ${totals.brands.includes(b) ? 'on' : ''}`}
-                      style={{ '--c': BRANDS[b].color, fontSize: 11.5, padding: '5px 11px' } as React.CSSProperties}
-                    >
-                      {BRANDS[b].name}
-                    </span>
-                  ))}
-                </div>
-                <p style={{ fontSize: 12.5 }}>
-                  {missingBrands.length ? (
-                    <>
-                      Ajoutez <b>{missingBrands.map((b) => BRANDS[b].name).join(' et ')}</b> pour{' '}
-                      <b>−10 % sur tout votre look</b>.
-                    </>
-                  ) : (
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                      <Sparkles size={13} color="#B08D57" /> Look complet débloqué : −10 % appliqués !
-                    </span>
-                  )}
-                </p>
-                <div style={{ marginTop: 10, fontSize: 12 }}>
-                  {freeShipRemain > 0 ? (
-                    `Plus que ${formatFcfa(freeShipRemain)} pour la livraison offerte`
-                  ) : (
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                      <Truck size={13} color="#2F6B5E" /> Livraison offerte débloquée
-                    </span>
-                  )}
-                  <div className="progress" style={{ marginBottom: 0 }}>
+            <div className="ux-drawer-body">
+              {cart.length > 0 && (
+                <div className="ux-drawer-meter-inline">
+                  <div className="ux-drawer-meter-line">
+                    {freeShipRemain > 0 ? (
+                      <span>
+                        <Truck size={13} color="#B08D57" /> Plus que <b>{formatFcfa(freeShipRemain)}</b> pour la livraison offerte
+                      </span>
+                    ) : (
+                      <span>
+                        <Truck size={13} color="#2F6B5E" /> <b>Livraison offerte débloquée</b>
+                      </span>
+                    )}
+                    {totals.brands.length < 3 ? (
+                      <small className="muted">
+                        + {3 - totals.brands.length} marque{3 - totals.brands.length > 1 ? 's' : ''} ({missingBrands.slice(0, 2).map((b) => BRANDS[b].shortName).join(', ')}) = −10 %
+                      </small>
+                    ) : (
+                      <small style={{ color: '#2F6B5E', fontWeight: 600 }}>
+                        <Sparkles size={12} /> −10 % Look complet actif
+                      </small>
+                    )}
+                  </div>
+                  <div className="progress" style={{ margin: '6px 0 0' }}>
                     <i
                       style={{
                         width: `${Math.min(100, (totals.base / FREE_SHIPPING_THRESHOLD) * 100)}%`,
@@ -743,16 +557,14 @@ export function PublicHeader({
                     />
                   </div>
                 </div>
-              </div>
-            )}
+              )}
 
-            <div className="ux-drawer-body">
               {!cart.length ? (
                 <div className="ux-drawer-empty">
                   <ShoppingBag size={32} color="#B08D57" />
                   <h4>Votre panier est vide</h4>
                   <p className="muted">
-                    Parfum, coiffure et sandales : composez votre allure en une seule commande.
+                    Parfum, coiffure, sandales et épices bio : composez votre sélection en une seule commande.
                   </p>
                   <Link
                     href="/look"
@@ -765,26 +577,44 @@ export function PublicHeader({
               ) : (
                 cart.map((item) => {
                   const p = byId.get(item.id);
-                  if (!p) return null;
-                  const brand = BRANDS[p.brand];
-                  const bg = p.bg ?? brand.bg;
+                  const brand = p ? BRANDS[p.brand] : null;
+                  const bg = p?.bg ?? brand?.bg ?? ['#FAF6F1', '#EFE6DA'];
                   return (
                     <div key={item.key} className="ux-drawer-item">
-                      <Link
-                        href={`/produits/${p.id}`}
-                        className="ux-drawer-thumb"
-                        style={{ background: `linear-gradient(160deg, ${bg[0]}, ${bg[1]})` }}
-                        onClick={closeCartDrawer}
-                      >
-                        <ProductArt product={p} size="76%" />
-                      </Link>
+                      {p ? (
+                        <Link
+                          href={`/produits/${p.id}`}
+                          className="ux-drawer-thumb"
+                          style={{ background: `linear-gradient(160deg, ${bg[0]}, ${bg[1]})` }}
+                          onClick={closeCartDrawer}
+                        >
+                          <ProductArt product={p} size="76%" />
+                        </Link>
+                      ) : (
+                        <div
+                          className="ux-drawer-thumb"
+                          style={{ background: `linear-gradient(160deg, ${bg[0]}, ${bg[1]})` }}
+                        >
+                          <ShoppingBag size={22} color="#B08D57" />
+                        </div>
+                      )}
                       <div style={{ flex: 1, minWidth: 0 }}>
-                        <small style={{ color: brand.color, fontSize: 10.5, fontWeight: 600, letterSpacing: '0.12em', textTransform: 'uppercase' }}>
-                          {brand.name}
+                        <small
+                          style={{
+                            color: brand?.color ?? '#7A6F66',
+                            fontSize: 10.5,
+                            fontWeight: 600,
+                            letterSpacing: '0.12em',
+                            textTransform: 'uppercase',
+                          }}
+                        >
+                          {brand?.name ?? "Rak'ne"}
                         </small>
-                        <b style={{ display: 'block', fontSize: 15, fontWeight: 500 }}>{p.name}</b>
+                        <b style={{ display: 'block', fontSize: 15, fontWeight: 500 }}>
+                          {p ? p.name : item.label}
+                        </b>
                         <span className="muted" style={{ fontSize: 12.5 }}>
-                          {item.label}
+                          {item.label} · {formatFcfa(item.price)}
                         </span>
                         <div className="ux-drawer-item-foot">
                           <div className="ux-mini-qty">
@@ -824,7 +654,7 @@ export function PublicHeader({
             {cart.length > 0 && (
               <div className="ux-drawer-foot">
                 <div className="sum-row">
-                  <span>Sous-total</span>
+                  <span>Sous-total ({totals.count})</span>
                   <span>{formatFcfa(totals.sub)}</span>
                 </div>
                 {totals.look > 0 && (
@@ -835,11 +665,11 @@ export function PublicHeader({
                     <span>−{formatFcfa(totals.look)}</span>
                   </div>
                 )}
-                <div className="sum-row sum-total" style={{ marginTop: 6, paddingTop: 10 }}>
+                <div className="sum-row sum-total" style={{ marginTop: 4, paddingTop: 8 }}>
                   <span>Total estimé</span>
                   <span>{formatFcfa(totals.total)}</span>
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 14 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 10 }}>
                   <Link
                     href="/panier"
                     className="btn btn-outline"
@@ -855,8 +685,8 @@ export function PublicHeader({
                     Payer
                   </Link>
                 </div>
-                <div className="secure" style={{ marginTop: 10 }}>
-                  <ShieldCheck size={14} /> Paiement unique sécurisé
+                <div className="secure" style={{ marginTop: 8, fontSize: 11.5 }}>
+                  <ShieldCheck size={13} color="#2F6B5E" /> Paiement unique 100 % sécurisé · Visa, MC, Wave, OM, 3×
                 </div>
               </div>
             )}
@@ -876,9 +706,12 @@ export function PublicHeader({
           >
             <div className="ux-drawer-head">
               <div className="ux-logo">
+                <span className="ux-logo-img-wrap">
+                  <img src={MAIN_BRAND.logo} alt={MAIN_BRAND.fullName} className="ux-logo-img" />
+                </span>
                 <div>
-                  <b>RAK GROUP</b>
-                  <span>De la tête aux pieds</span>
+                  <b>{MAIN_BRAND.name}</b>
+                  <span>{MAIN_BRAND.subtitle}</span>
                 </div>
               </div>
               <button
@@ -901,7 +734,7 @@ export function PublicHeader({
                 }}
               >
                 <Search size={16} />
-                <span>Rechercher un parfum, perruque, sandale…</span>
+                <span>Rechercher parfum, coiffure, sandales, épices…</span>
               </button>
 
               <Link
@@ -919,11 +752,11 @@ export function PublicHeader({
               {cart.length > 0 && (
                 <div className="ux-mobile-look-progress">
                   <div className="ux-mobile-look-top">
-                    <span>Avancement look complet</span>
-                    <b>{totals.brands.length} / 3 univers</b>
+                    <span>Avancement remise multi-marques</span>
+                    <b>{Math.min(3, totals.brands.length)} / 3 marques</b>
                   </div>
                   <div className="progress" style={{ margin: '6px 0 0' }}>
-                    <i style={{ width: `${(totals.brands.length / 3) * 100}%` }} />
+                    <i style={{ width: `${Math.min(100, (totals.brands.length / 3) * 100)}%` }} />
                   </div>
                 </div>
               )}
@@ -939,11 +772,9 @@ export function PublicHeader({
                       onClick={() => setMobileBrand(open ? null : b)}
                     >
                       <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                        <img
-                          src={`/images/brands/${b}.png`}
-                          alt=""
-                          className="ux-mobile-brand-thumb"
-                        />
+                        <span className={`ux-mobile-brand-logo is-${b}`}>
+                          <img src={brand.logo} alt={brand.name} />
+                        </span>
                         <span style={{ textAlign: 'left' }}>
                           <b style={{ display: 'block', lineHeight: 1.15 }}>{brand.name}</b>
                           <small className="muted" style={{ fontSize: 11.5 }}>
@@ -980,6 +811,10 @@ export function PublicHeader({
               })}
 
               <div className="ux-mobile-quick-grid">
+                <Link href="/categories" onClick={() => setMobileOpen(false)}>
+                  <Sparkles size={15} color="#B08D57" />
+                  <span>Catégories</span>
+                </Link>
                 <Link href="/offres" onClick={() => setMobileOpen(false)}>
                   <Gift size={15} color="#7A3E5C" />
                   <span>Offres privées</span>
@@ -992,15 +827,36 @@ export function PublicHeader({
                   <Crown size={15} color="#B08D57" />
                   <span>La Maison</span>
                 </Link>
-                <Link href="/aide" onClick={() => setMobileOpen(false)}>
-                  <MessageCircle size={15} color="#2F6B5E" />
-                  <span>Aide &amp; SAV</span>
-                </Link>
               </div>
 
               <div className="ux-mobile-utils">
-                <Link href="/compte" onClick={() => setMobileOpen(false)}>
-                  <User size={16} /> Mon compte &amp; commandes
+                {authUser ? (
+                  <>
+                    <Link href="/compte" onClick={() => setMobileOpen(false)}>
+                      <User size={16} /> Mon compte ({authUser.fullName})
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileOpen(false);
+                        void logout();
+                      }}
+                    >
+                      <X size={16} /> Se déconnecter
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <Link href="/connexion" onClick={() => setMobileOpen(false)}>
+                      <User size={16} /> Connexion à mon compte
+                    </Link>
+                    <Link href="/inscription" onClick={() => setMobileOpen(false)}>
+                      <Sparkles size={16} /> Créer un compte gratuit
+                    </Link>
+                  </>
+                )}
+                <Link href="/aide" onClick={() => setMobileOpen(false)}>
+                  <MessageCircle size={16} /> Centre d&apos;aide &amp; FAQ
                 </Link>
                 <Link href="/compte?tab=favs" onClick={() => setMobileOpen(false)}>
                   <Heart size={16} /> Mes favoris ({favs.length})
@@ -1021,7 +877,7 @@ export function PublicHeader({
                     openAdviceModal();
                   }}
                 >
-                  <MessageCircle size={16} /> Conseil Rak Hair gratuit
+                  <MessageCircle size={16} /> Conseil Rak&apos;hair gratuit
                 </button>
                 <Link href="/admin" onClick={() => setMobileOpen(false)}>
                   <Crown size={16} /> Back-office administration
@@ -1032,150 +888,5 @@ export function PublicHeader({
         </div>
       )}
     </>
-  );
-}
-
-function BrandMegaContent({
-  brandId,
-  byId,
-  onClose,
-  onOpenSizeGuide,
-  onOpenAdvice,
-}: {
-  brandId: BrandId;
-  byId: Map<string, Product>;
-  onClose: () => void;
-  onOpenSizeGuide: () => void;
-  onOpenAdvice: () => void;
-}) {
-  const brand = BRANDS[brandId];
-  const featured = FEATURED_BY_BRAND[brandId]
-    .map((id) => byId.get(id))
-    .filter((p): p is Product => Boolean(p));
-
-  return (
-    <div className="ux-mega-brand">
-      <div className="ux-mega-col">
-        <span className="ux-brand-chip" style={{ background: brand.soft, color: brand.color }}>
-          {brand.zone} · {brand.verb}
-        </span>
-        <h3 className="ux-mega-title">{brand.name}</h3>
-        <p className="muted" style={{ fontSize: 13.5, marginBottom: 16 }}>
-          {brand.tagline}
-        </p>
-        <div className="ux-mega-catlist">
-          {brand.cats.map((cat) => (
-            <Link
-              key={cat}
-              href={`/marques/${brandId}?cat=${encodeURIComponent(cat)}`}
-              onClick={onClose}
-            >
-              <span>{cat}</span>
-              <ChevronRight size={14} />
-            </Link>
-          ))}
-        </div>
-        <Link
-          href={`/marques/${brandId}`}
-          className="link"
-          style={{ display: 'inline-block', marginTop: 14, color: brand.color, fontWeight: 500 }}
-          onClick={onClose}
-        >
-          Explorer tout {brand.name} →
-        </Link>
-      </div>
-
-      <div className="ux-mega-col">
-        <span className="ux-mega-subhead">Savoir-faire &amp; services</span>
-        <div className="ux-mega-services">
-          {brandId === 'essence' && (
-            <>
-              <Link href="/produits/e6" onClick={onClose}>
-                <Sparkles size={16} color={brand.color} />
-                <div>
-                  <b>Packs découverte</b>
-                  <span>6 échantillons remboursés en bon d&apos;achat</span>
-                </div>
-              </Link>
-              <Link href="/produits/e5" onClick={onClose}>
-                <Gift size={16} color={brand.color} />
-                <div>
-                  <b>Coffrets à offrir</b>
-                  <span>Écrin et message personnalisé inclus</span>
-                </div>
-              </Link>
-            </>
-          )}
-          {brandId === 'hair' && (
-            <>
-              <button type="button" onClick={onOpenAdvice}>
-                <MessageCircle size={16} color={brand.color} />
-                <div>
-                  <b>Conseil personnalisé gratuit</b>
-                  <span>WhatsApp, visio ou e-mail sous 24 h</span>
-                </div>
-              </button>
-              <Link href="/produits/h6" onClick={onClose}>
-                <Sparkles size={16} color={brand.color} />
-                <div>
-                  <b>Guide longueur × densité</b>
-                  <span>150 %, 180 %, 250 % — clarté sur chaque fiche</span>
-                </div>
-              </Link>
-            </>
-          )}
-          {brandId === 'sandale' && (
-            <>
-              <button type="button" onClick={onOpenSizeGuide}>
-                <Ruler size={16} color={brand.color} />
-                <div>
-                  <b>Calculateur de pointure (cm)</b>
-                  <span>Équivalences EU / UK / US instantanées</span>
-                </div>
-              </button>
-              <Link href="/produits/s5" onClick={onClose}>
-                <Crown size={16} color={brand.color} />
-                <div>
-                  <b>Séries limitées numérotées</b>
-                  <span>Éditions exclusives en petites quantités</span>
-                </div>
-              </Link>
-            </>
-          )}
-        </div>
-      </div>
-
-      <div className="ux-mega-col">
-        <span className="ux-mega-subhead">Pièces signatures</span>
-        <div className="ux-mega-featured">
-          {featured.map((p) => {
-            const bg = p.bg ?? brand.bg;
-            return (
-              <Link
-                key={p.id}
-                href={`/produits/${p.id}`}
-                className="ux-mega-card"
-                onClick={onClose}
-              >
-                <div
-                  className="ux-mega-card-art"
-                  style={{ background: `linear-gradient(160deg, ${bg[0]}, ${bg[1]})` }}
-                >
-                  <ProductArt product={p} size="76%" />
-                </div>
-                <div className="ux-mega-card-info">
-                  <b>{p.name}</b>
-                  <small className="muted">{p.sub}</small>
-                  <span>
-                    {hasPriceRange(p) ? 'dès ' : ''}
-                    {formatFcfa(priceFrom(p))}
-                  </span>
-                </div>
-              </Link>
-            );
-          })}
-        </div>
-      </div>
-    </div>
   );
 }

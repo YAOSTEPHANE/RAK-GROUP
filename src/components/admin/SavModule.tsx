@@ -116,7 +116,7 @@ export function SavModule({
                 <th>Commande / Article</th>
                 <th>Nature &amp; Motif</th>
                 <th>Étiquette / Avoir</th>
-                <th>Statut (BO-05)</th>
+                <th>Statut</th>
                 <th>Dossier</th>
               </tr>
             </thead>
@@ -277,7 +277,7 @@ export function SavModule({
           <aside className="bo-drawer" onClick={(e) => e.stopPropagation()}>
             <div className="bo-drawer-head">
               <div>
-                <div className="eyebrow">Dossier SAV · {selectedTicket.orderNo}</div>
+                <div className="eyebrow">Commande {selectedTicket.orderNo}</div>
                 <h2 style={{ fontSize: 28 }}>{selectedTicket.id}</h2>
               </div>
               <button

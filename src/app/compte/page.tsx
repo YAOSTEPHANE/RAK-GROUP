@@ -12,9 +12,26 @@ export default function ComptePage() {
         products={db.products}
         initialOrders={db.orders}
         initialTickets={db.savTickets}
+        initialAdviceRequests={db.adviceRequests}
         initialProfile={db.beautyProfile}
         initialAddresses={db.addresses}
-        loyaltyPoints={db.loyaltyPoints}
+        initialLoyaltyPoints={db.loyaltyPoints}
+        initialPromotions={db.promotions.filter((p) => p.active)}
+        looks={db.looks.filter((l) => l.active)}
+        initialConsents={
+          db.customers[0]?.consents ?? {
+            newsletter: true,
+            sms: true,
+            profiling: true,
+          }
+        }
+        initialPreferences={
+          db.customers[0]?.preferences ?? {
+            preferredShipping: 'standard',
+            giftWrapByDefault: false,
+            newsletterFrequency: 'launches',
+          }
+        }
       />
     </Suspense>
   );

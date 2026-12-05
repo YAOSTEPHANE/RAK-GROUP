@@ -219,7 +219,7 @@ export function CustomersModule({
           ))}
         </div>
         <div className="bo-toolbar-group">
-          <div className="bo-search-box" style={{ minWidth: 190 }}>
+          <div className="bo-search-box">
             <Search size={14} color="#7A6F66" />
             <input
               value={search}
@@ -326,7 +326,7 @@ export function CustomersModule({
           <aside className="bo-drawer" onClick={(e) => e.stopPropagation()}>
             <div className="bo-drawer-head">
               <div>
-                <div className="eyebrow">CRM Rak Group · Fiche 360°</div>
+                <div className="eyebrow">Fiche cliente</div>
                 <h2 style={{ fontSize: 28 }}>{selectedCustomer.fullName}</h2>
               </div>
               <button

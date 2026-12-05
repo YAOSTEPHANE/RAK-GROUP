@@ -39,7 +39,7 @@ export const SHIPPING_OPTIONS = [
   },
   {
     id: 'boutique' as const,
-    t: 'Retrait en boutique Rak Group',
+    t: "Retrait en boutique Rak'ne",
     d: 'Prêt en 2 h',
     price: 0,
     free: true,
@@ -230,7 +230,7 @@ export function calculateTotals(
 
   const lookEnabled = settings?.lookDiscountEnabled ?? true;
   const lookRate = settings?.lookDiscountRate ?? LOOK_DISCOUNT_RATE;
-  const look = lookEnabled && brands.length === 3 ? Math.round(sub * lookRate) : 0;
+  const look = lookEnabled && brands.length >= 3 ? Math.round(sub * lookRate) : 0;
 
   let promo = 0;
   let forceFreeShip = false;

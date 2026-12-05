@@ -48,11 +48,16 @@ export function ProductCard({ product }: { product: Product }) {
 
   function metaLine(): string {
     if (product.brand === 'essence') return `${product.sub} · ${product.family ?? ''}`;
+    if (product.brand === 'epices') {
+      return product.origin ? `${product.sub} · ${product.origin}` : product.sub;
+    }
     if (product.lengths && product.opt2) {
       return `${product.texture} · ${product.lengths[0]}"–${product.lengths[product.lengths.length - 1]}"`;
     }
     if (product.brand === 'hair') return product.sub;
-    return `${product.sub} · ${product.sizes?.[0]}–${product.sizes?.[product.sizes.length - 1]}`;
+    return product.sizes?.length
+      ? `${product.sub} · ${product.sizes[0]}–${product.sizes[product.sizes.length - 1]}`
+      : product.sub;
   }
 
   return (

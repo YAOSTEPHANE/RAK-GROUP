@@ -39,6 +39,16 @@ const ATTR_CONFIG: Record<
     grid: true,
     test: (p, v) => Boolean(p.sizes?.includes(Number(v)) && !p.out?.includes(Number(v))),
   },
+  epices: {
+    label: 'Intensité aromatique',
+    values: [
+      'Douce & chaleureuse',
+      'Aromatique & équilibrée',
+      'Puissante & boisée',
+      'Assortiment complet',
+    ],
+    test: (p, v) => p.intensity === v,
+  },
 };
 
 function renderCommitIcon(name: string, color: string) {
@@ -122,10 +132,17 @@ export function BrandCatalogClient({
       >
         <div className="container">
           <div>
-            <div className="eyebrow">
-              {brand.zone} · {brand.verb}
+            <div className="brand-hero-identity">
+              <span className={`brand-hero-logo is-${brand.id}`}>
+                <img src={brand.logo} alt={`Logo ${brand.name}`} />
+              </span>
+              <div>
+                <div className="eyebrow">
+                  {brand.zone} · {brand.verb}
+                </div>
+                <h1>{brand.name}</h1>
+              </div>
             </div>
-            <h1>{brand.name}</h1>
             <div className="tagline">{banner?.headline || brand.tagline}</div>
             <p>{brand.desc}</p>
             {banner?.promoText && (
@@ -249,9 +266,9 @@ export function BrandCatalogClient({
             <h4>Prix maximum : {formatFcfa(maxPrice)}</h4>
             <input
               type="range"
-              min={10000}
+              min={4000}
               max={200000}
-              step={5000}
+              step={2000}
               value={maxPrice}
               onChange={(e) => setMaxPrice(Number(e.target.value))}
               style={{ width: '100%', accentColor: 'var(--ink)' }}

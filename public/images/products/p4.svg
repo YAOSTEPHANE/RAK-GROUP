@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" fill="none">
+  <defs>
+    <linearGradient id="bg4" x1="0" y1="0" x2="800" y2="800" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F8F3EA"/>
+      <stop offset="100%" stop-color="#E5DAC5"/>
+    </linearGradient>
+    <linearGradient id="box4" x1="150" y1="220" x2="650" y2="620" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2E4218"/>
+      <stop offset="100%" stop-color="#1D2B0E"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="800" fill="url(#bg4)"/>
+  <ellipse cx="400" cy="656" rx="276" ry="30" fill="#231D14" fill-opacity="0.16"/>
+  <!-- Rigid luxury coffret box -->
+  <rect x="136" y="218" width="528" height="408" rx="28" fill="url(#box4)" stroke="#C9A56A" stroke-width="3"/>
+  <rect x="164" y="246" width="472" height="352" rx="18" fill="#FAF6EE"/>
+  <!-- 4 Mini Spice Jars inside coffret -->
+  <g transform="translate(194,284)">
+    <rect x="14" y="0" width="60" height="22" rx="6" fill="#8C5828"/>
+    <rect x="0" y="22" width="88" height="168" rx="18" fill="#E69A22"/>
+    <rect x="12" y="76" width="64" height="62" rx="6" fill="#FAF6EE"/>
+    <line x1="22" y1="100" x2="66" y2="100" stroke="#4D6B2A" stroke-width="3"/>
+    <line x1="28" y1="114" x2="60" y2="114" stroke="#B67B42" stroke-width="2"/>
+  </g>
+  <g transform="translate(302,284)">
+    <rect x="14" y="0" width="60" height="22" rx="6" fill="#8C5828"/>
+    <rect x="0" y="22" width="88" height="168" rx="18" fill="#B84A28"/>
+    <rect x="12" y="76" width="64" height="62" rx="6" fill="#FAF6EE"/>
+    <line x1="22" y1="100" x2="66" y2="100" stroke="#4D6B2A" stroke-width="3"/>
+    <line x1="28" y1="114" x2="60" y2="114" stroke="#B84A28" stroke-width="2"/>
+  </g>
+  <g transform="translate(410,284)">
+    <rect x="14" y="0" width="60" height="22" rx="6" fill="#8C5828"/>
+    <rect x="0" y="22" width="88" height="168" rx="18" fill="#5D7B32"/>
+    <rect x="12" y="76" width="64" height="62" rx="6" fill="#FAF6EE"/>
+    <line x1="22" y1="100" x2="66" y2="100" stroke="#4D6B2A" stroke-width="3"/>
+    <line x1="28" y1="114" x2="60" y2="114" stroke="#5D7B32" stroke-width="2"/>
+  </g>
+  <g transform="translate(518,284)">
+    <rect x="14" y="0" width="60" height="22" rx="6" fill="#8C5828"/>
+    <rect x="0" y="22" width="88" height="168" rx="18" fill="#3B2B22"/>
+    <rect x="12" y="76" width="64" height="62" rx="6" fill="#FAF6EE"/>
+    <line x1="22" y1="100" x2="66" y2="100" stroke="#4D6B2A" stroke-width="3"/>
+    <line x1="28" y1="114" x2="60" y2="114" stroke="#7A441A" stroke-width="2"/>
+  </g>
+  <!-- Bottom gold ribbon bar -->
+  <rect x="194" y="502" width="412" height="68" rx="12" fill="#263814"/>
+  <text x="400" y="534" text-anchor="middle" fill="#E2C48B" font-family="system-ui, sans-serif" font-size="18" font-weight="700" letter-spacing="3">COFFRET VOS ÉPICES 100% BIO</text>
+  <text x="400" y="556" text-anchor="middle" fill="#FAF6EE" fill-opacity="0.82" font-family="system-ui, sans-serif" font-size="12" letter-spacing="2">4 FLAVOURS ARTISANAUX · BY RAK'NE</text>
+</svg>

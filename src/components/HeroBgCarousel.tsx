@@ -16,6 +16,7 @@ const SLIDE_IMAGES: Record<BrandId, string> = {
   hair: '/images/brands/hair.png',
   essence: '/images/brands/essence.png',
   sandale: '/images/brands/sandale.png',
+  epices: '/images/brands/epices.svg',
 };
 
 export function HeroBgCarousel({
@@ -84,7 +85,7 @@ export function HeroBgCarousel({
             className={`hero-bg-slide ${idx === activeIdx ? 'active' : ''}`}
           >
             <img
-              src={SLIDE_IMAGES[brand.id]}
+              src={brand.cover || SLIDE_IMAGES[brand.id]}
               alt=""
               className="hero-bg-img"
             />
@@ -99,14 +100,14 @@ export function HeroBgCarousel({
           <div>
             <div className="hero-badge hero-badge-glass">
               <Crown size={13} color="#C9A56A" />
-              <span>Une seule maison · Trois univers</span>
+              <span>Rak&apos;ne — Belle Allure · Quatre univers</span>
             </div>
             <h1>
               L&apos;allure de la tête <em>aux pieds.</em>
             </h1>
             <p className="lead">
-              Rak Group réunit trois marques qui accompagnent chaque femme dans son quotidien comme
-              dans ses grandes occasions : se parfumer, se coiffer, se chausser.
+              Rak&apos;ne réunit quatre marques signatures qui accompagnent votre quotidien et vos
+              grandes occasions : se parfumer, se coiffer, se chausser et sublimer votre table en bio.
             </p>
             <div className="hero-actions">
               <Link className="btn btn-gold" href="/look">
@@ -139,7 +140,6 @@ export function HeroBgCarousel({
           {stackItems.map(({ brand, product }, idx) => {
             const bg = product.bg ?? brand.bg;
             const isCurrent = idx === activeIdx;
-            const numLabel = String(idx + 1).padStart(2, '0');
             return (
               <Link
                 key={brand.id}
@@ -155,7 +155,10 @@ export function HeroBgCarousel({
                 >
                   <ProductArt product={product} />
                   <span className="hero-card-num" style={{ background: brand.color }}>
-                    {numLabel} · {brand.zone}
+                    {brand.zone}
+                  </span>
+                  <span className={`hero-card-brand-logo is-${brand.id}`} aria-hidden="true">
+                    <img src={brand.logo} alt="" />
                   </span>
                   <span className="hero-card-price">
                     Dès {formatFcfa(priceFrom(product))}

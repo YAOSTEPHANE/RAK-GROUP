@@ -1,19 +1,69 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { DEFAULT_STORE_SETTINGS, INITIAL_DB } from '@/data/seed';
-import type { AdminRole, AuditLog, StoreDb } from './types';
+import type { AdminRole, AuditLog, StoreDb, StoreSettings } from './types';
 
-const DATA_DIR = path.join(process.cwd(), 'data');
+function resolveDataDir(): string {
+  if (process.env.RAK_DATA_DIR) {
+    return path.resolve(process.env.RAK_DATA_DIR);
+  }
+  if (process.env.VERCEL === '1') {
+    return path.join(os.tmpdir(), 'rak-group-data');
+  }
+  return path.join(process.cwd(), 'data');
+}
+
+const DATA_DIR = resolveDataDir();
 const DB_PATH = path.join(DATA_DIR, 'db.json');
 
 function cloneSeed(): StoreDb {
   return JSON.parse(JSON.stringify(INITIAL_DB)) as StoreDb;
 }
 
+function mergeMissingBrand<T extends { brand?: string }>(
+  existing: T[],
+  seeded: T[],
+  brand: string
+): T[] {
+  if (existing.some((item) => item.brand === brand)) return existing;
+  return [...existing, ...seeded.filter((item) => item.brand === brand)];
+}
+
 function hydrateDb(rawDb: Partial<StoreDb>): StoreDb {
   const seed = cloneSeed();
+  const baseProducts =
+    Array.isArray(rawDb.products) && rawDb.products.length ? rawDb.products : seed.products;
+  const baseCategories =
+    Array.isArray(rawDb.categories) && rawDb.categories.length ? rawDb.categories : seed.categories;
+  const baseBlogPosts = Array.isArray(rawDb.blogPosts) ? rawDb.blogPosts : seed.blogPosts;
+  const baseBanners = Array.isArray(rawDb.brandBanners) ? rawDb.brandBanners : seed.brandBanners;
+  const baseReviews = Array.isArray(rawDb.reviews) ? rawDb.reviews : seed.reviews;
+  const baseStaff = Array.isArray(rawDb.staffUsers) ? rawDb.staffUsers : seed.staffUsers;
+
+  const rawSettings: Partial<StoreSettings> = rawDb.storeSettings ?? {};
+  const mergedSettings = {
+    ...DEFAULT_STORE_SETTINGS,
+    ...rawSettings,
+    storeName:
+      !rawSettings.storeName || rawSettings.storeName === 'Rak Group Marketplace'
+        ? DEFAULT_STORE_SETTINGS.storeName
+        : rawSettings.storeName,
+    announcementBar:
+      !rawSettings.announcementBar ||
+      rawSettings.announcementBar ===
+        'Livraison offerte dès 40 000 FCFA · −10 % sur votre look complet (3 univers)'
+        ? DEFAULT_STORE_SETTINGS.announcementBar
+        : rawSettings.announcementBar,
+  };
+
   return {
-    products: Array.isArray(rawDb.products) && rawDb.products.length ? rawDb.products : seed.products,
+    products: mergeMissingBrand(baseProducts, seed.products, 'epices'),
+    categories: mergeMissingBrand(baseCategories, seed.categories, 'epices'),
+    authUsers:
+      Array.isArray(rawDb.authUsers) && rawDb.authUsers.length
+        ? rawDb.authUsers
+        : seed.authUsers,
     orders: Array.isArray(rawDb.orders) ? rawDb.orders : seed.orders,
     savTickets: Array.isArray(rawDb.savTickets) ? rawDb.savTickets : seed.savTickets,
     adviceRequests: Array.isArray(rawDb.adviceRequests) ? rawDb.adviceRequests : seed.adviceRequests,
@@ -22,18 +72,17 @@ function hydrateDb(rawDb: Partial<StoreDb>): StoreDb {
     loyaltyPoints: typeof rawDb.loyaltyPoints === 'number' ? rawDb.loyaltyPoints : seed.loyaltyPoints,
     promotions: Array.isArray(rawDb.promotions) ? rawDb.promotions : seed.promotions,
     flashSales: Array.isArray(rawDb.flashSales) ? rawDb.flashSales : seed.flashSales,
-    storeSettings: {
-      ...DEFAULT_STORE_SETTINGS,
-      ...(rawDb.storeSettings ?? {}),
-    },
+    storeSettings: mergedSettings,
     stockMovements: Array.isArray(rawDb.stockMovements) ? rawDb.stockMovements : seed.stockMovements,
     stockAlerts: Array.isArray(rawDb.stockAlerts) ? rawDb.stockAlerts : seed.stockAlerts,
     customers: Array.isArray(rawDb.customers) ? rawDb.customers : seed.customers,
     looks: Array.isArray(rawDb.looks) ? rawDb.looks : seed.looks,
-    blogPosts: Array.isArray(rawDb.blogPosts) ? rawDb.blogPosts : seed.blogPosts,
-    brandBanners: Array.isArray(rawDb.brandBanners) ? rawDb.brandBanners : seed.brandBanners,
-    reviews: Array.isArray(rawDb.reviews) ? rawDb.reviews : seed.reviews,
-    staffUsers: Array.isArray(rawDb.staffUsers) ? rawDb.staffUsers : seed.staffUsers,
+    blogPosts: mergeMissingBrand(baseBlogPosts, seed.blogPosts, 'epices'),
+    brandBanners: mergeMissingBrand(baseBanners, seed.brandBanners, 'epices'),
+    reviews: mergeMissingBrand(baseReviews, seed.reviews, 'epices'),
+    staffUsers: baseStaff.some((s) => s.role === 'manager_epices')
+      ? baseStaff
+      : [...baseStaff, ...seed.staffUsers.filter((s) => s.role === 'manager_epices')],
     auditLogs: Array.isArray(rawDb.auditLogs) ? rawDb.auditLogs : seed.auditLogs,
   };
 }
@@ -42,7 +91,11 @@ export function readDb(): StoreDb {
   try {
     if (!fs.existsSync(DB_PATH)) {
       const initial = cloneSeed();
-      writeDb(initial);
+      try {
+        writeDb(initial);
+      } catch {
+        // read-only environment fallback
+      }
       return initial;
     }
     const raw = fs.readFileSync(DB_PATH, 'utf8');
@@ -54,12 +107,23 @@ export function readDb(): StoreDb {
 }
 
 export function writeDb(db: StoreDb): void {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
+  try {
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
+    const tmpPath = `${DB_PATH}.tmp`;
+    fs.writeFileSync(tmpPath, JSON.stringify(db, null, 2), 'utf8');
+    fs.renameSync(tmpPath, DB_PATH);
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException)?.code;
+    if (code === 'EROFS' || code === 'EACCES' || code === 'EPERM') {
+      const fallbackDir = path.join(os.tmpdir(), 'rak-group-data');
+      fs.mkdirSync(fallbackDir, { recursive: true });
+      fs.writeFileSync(path.join(fallbackDir, 'db.json'), JSON.stringify(db, null, 2), 'utf8');
+      return;
+    }
+    throw err;
   }
-  const tmpPath = `${DB_PATH}.tmp`;
-  fs.writeFileSync(tmpPath, JSON.stringify(db, null, 2), 'utf8');
-  fs.renameSync(tmpPath, DB_PATH);
 }
 
 export function mutateDb<T>(fn: (db: StoreDb) => T): T {
@@ -93,6 +157,7 @@ export function extractActor(request: Request): { actorName: string; actorRole: 
     'manager_essence',
     'manager_hair',
     'manager_sandale',
+    'manager_epices',
     'logistics',
     'sav',
     'marketing',

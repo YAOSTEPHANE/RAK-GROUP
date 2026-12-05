@@ -17,9 +17,11 @@ import {
   User,
   X,
 } from 'lucide-react';
+import { BRANDS, BRAND_ORDER, MAIN_BRAND } from '@/data/seed';
 import { SIZE_TABLE, recommendShoeSize } from '@/lib/pricing';
-import type { CartItem, Product } from '@/lib/types';
+import type { CartItem, Product, PublicAuthUser } from '@/lib/types';
 import { PublicHeader } from './PublicHeader';
+import { PaymentSecurityBadges } from './PaymentSecurityBadges';
 import { QuickViewModal } from './QuickViewModal';
 
 interface ToastState {
@@ -32,6 +34,10 @@ interface MarketplaceContextValue {
   savedForLater: CartItem[];
   favs: string[];
   cartOpen: boolean;
+  authUser: PublicAuthUser | null;
+  authLoaded: boolean;
+  refreshAuth: () => Promise<void>;
+  logout: () => Promise<void>;
   openCartDrawer: () => void;
   closeCartDrawer: () => void;
   openQuickView: (product: Product) => void;
@@ -69,6 +75,8 @@ export function MarketplaceProvider({
   const [savedForLater, setSavedForLater] = useState<CartItem[]>([]);
   const [favs, setFavs] = useState<string[]>(['e2', 's5']);
   const [hydrated, setHydrated] = useState(false);
+  const [authUser, setAuthUser] = useState<PublicAuthUser | null>(null);
+  const [authLoaded, setAuthLoaded] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
   const [modal, setModal] = useState<'size' | { advice: string } | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
@@ -207,6 +215,30 @@ export function MarketplaceProvider({
     [notify]
   );
 
+  const refreshAuth = useCallback(async () => {
+    try {
+      const res = await fetch('/api/auth/me', { cache: 'no-store' });
+      if (res.ok) {
+        const data = (await res.json()) as { user: PublicAuthUser | null };
+        setAuthUser(data.user ?? null);
+      }
+    } catch {
+      // ignore network error
+    } finally {
+      setAuthLoaded(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshAuth();
+  }, [refreshAuth]);
+
+  const logout = useCallback(async () => {
+    await fetch('/api/auth/logout', { method: 'POST' });
+    setAuthUser(null);
+    notify('Vous êtes déconnectée.');
+  }, [notify]);
+
   const openCartDrawer = useCallback(() => setCartOpen(true), []);
   const closeCartDrawer = useCallback(() => setCartOpen(false), []);
   const openQuickView = useCallback((product: Product) => setQuickViewProduct(product), []);
@@ -246,6 +278,10 @@ export function MarketplaceProvider({
       savedForLater,
       favs,
       cartOpen,
+      authUser,
+      authLoaded,
+      refreshAuth,
+      logout,
       openCartDrawer,
       closeCartDrawer,
       openQuickView,
@@ -266,6 +302,10 @@ export function MarketplaceProvider({
       savedForLater,
       favs,
       cartOpen,
+      authUser,
+      authLoaded,
+      refreshAuth,
+      logout,
       openCartDrawer,
       closeCartDrawer,
       openQuickView,
@@ -301,7 +341,7 @@ export function MarketplaceProvider({
               <X size={18} />
             </button>
             <div className="eyebrow" style={{ color: 'var(--sandale)' }}>
-              Mo Sandale
+              Mô Sandales
             </div>
             <h2>Guide des pointures</h2>
             <p className="muted">
@@ -368,7 +408,7 @@ export function MarketplaceProvider({
               <X size={18} />
             </button>
             <div className="eyebrow" style={{ color: 'var(--hair)' }}>
-              Rak Hair · Conseil gratuit
+              Rak&apos;hair · Conseil gratuit
             </div>
             <h2>Conseil personnalisé</h2>
             <p className="muted">
@@ -545,7 +585,7 @@ function SiteShell({
       <div className="ux-concierge-wrap">
         {conciergeOpen && (
           <div className="ux-concierge-pop" role="menu">
-            <span className="eyebrow">Concierge Rak Group</span>
+            <span className="eyebrow">Concierge Rak&apos;ne</span>
             <button
               type="button"
               onClick={() => {
@@ -553,7 +593,7 @@ function SiteShell({
                 openAdviceModal();
               }}
             >
-              <MessageCircle size={16} color="#8A5A2B" /> Conseil capillaire Rak Hair
+              <MessageCircle size={16} color="#8A5A2B" /> Conseil capillaire Rak&apos;hair
             </button>
             <button
               type="button"
@@ -583,27 +623,49 @@ function SiteShell({
         <div className="container">
           <div className="foot-grid">
             <div>
-              <Link href="/" className="logo">
-                <b>RAK</b>
-                <span>Group</span>
+              <Link href="/" className="foot-main-brand" aria-label={MAIN_BRAND.fullName}>
+                <span className="foot-main-logo-wrap">
+                  <img src={MAIN_BRAND.logo} alt={MAIN_BRAND.fullName} />
+                </span>
+                <div>
+                  <b>{MAIN_BRAND.name}</b>
+                  <span>{MAIN_BRAND.subtitle}</span>
+                </div>
               </Link>
               <p>
-                Une seule maison, trois univers : se parfumer, se coiffer, se chausser. Des produits
-                choisis avec soin, des informations claires et un service attentif.
+                Une seule maison, quatre univers : se parfumer, se coiffer, se chausser et savourer
+                des épices 100 % bio. Des produits choisis avec soin et un service attentif.
               </p>
+              <div className="foot-brand-logos" aria-label="Nos 4 marques">
+                {BRAND_ORDER.map((b) => (
+                  <Link
+                    key={b}
+                    href={`/marques/${b}`}
+                    className={`foot-brand-logo is-${b}`}
+                    title={BRANDS[b].name}
+                  >
+                    <img src={BRANDS[b].logo} alt={BRANDS[b].name} />
+                  </Link>
+                ))}
+              </div>
             </div>
             <div>
               <h5>Nos marques</h5>
               <Link href="/marques/essence">Rak&apos;Essence</Link>
-              <Link href="/marques/hair">Rak Hair</Link>
-              <Link href="/marques/sandale">Mo Sandale</Link>
+              <Link href="/marques/hair">Rak&apos;hair</Link>
+              <Link href="/marques/sandale">Mô Sandales</Link>
+              <Link href="/marques/epices">Vos Épices 100% BIO</Link>
+              <Link href="/categories">Toutes les catégories</Link>
               <Link href="/look">Composer mon look</Link>
               <Link href="/offres">Offres &amp; ventes privées</Link>
               <Link href="/blog">Le Journal &amp; conseils</Link>
               <Link href="/maison">La Maison &amp; boutiques</Link>
             </div>
             <div>
-              <h5>Aide &amp; SAV</h5>
+              <h5>Compte &amp; SAV</h5>
+              <Link href="/connexion">Connexion</Link>
+              <Link href="/inscription">Créer un compte</Link>
+              <Link href="/compte">Mon compte &amp; commandes</Link>
               <Link href="/aide">Centre d&apos;aide &amp; FAQ</Link>
               <Link href="/compte?tab=returns">Retours &amp; échanges</Link>
               <button onClick={openSizeGuide} style={{ display: 'block', padding: '4px 0', opacity: 0.75, fontSize: 14 }}>
@@ -612,7 +674,6 @@ function SiteShell({
               <button onClick={() => openAdviceModal()} style={{ display: 'block', padding: '4px 0', opacity: 0.75, fontSize: 14 }}>
                 Conseil capillaire
               </button>
-              <Link href="/compte">Suivre ma commande</Link>
               <Link href="/admin">Administration (Back-office)</Link>
             </div>
             <div>
@@ -642,15 +703,13 @@ function SiteShell({
             </div>
           </div>
           <div className="foot-bottom">
-            <span>© 2026 Rak Group · Mentions légales · CGV · Confidentialité · Cookies</span>
-            <div className="paylogos">
-              <span>VISA</span>
-              <span>MASTERCARD</span>
-              <span>PAYPAL</span>
-              <span>APPLE PAY</span>
-              <span>MOBILE MONEY</span>
-              <span>3× SANS FRAIS</span>
-            </div>
+            <span className="foot-legal-links">
+              © 2026 Rak&apos;ne — Belle Allure ·{' '}
+              <Link href="/mentions-legales">Mentions légales</Link> ·{' '}
+              <Link href="/cgv">CGV</Link> ·{' '}
+              <Link href="/confidentialite">Confidentialité</Link>
+            </span>
+            <PaymentSecurityBadges variant="dark" showHeader={false} />
           </div>
         </div>
       </footer>
@@ -660,8 +719,8 @@ function SiteShell({
           <div>
             <b>Vos préférences de confidentialité</b>
             <p className="muted" style={{ fontSize: 12.5, marginTop: 2 }}>
-              Rak Group utilise des cookies essentiels pour votre panier unique et, avec votre
-              accord, pour personnaliser vos recommandations beauté.
+              Rak&apos;ne — Belle Allure utilise des cookies essentiels pour votre panier unique et, avec votre
+              accord, pour personnaliser vos recommandations.
             </p>
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>

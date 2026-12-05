@@ -283,7 +283,7 @@ export function InventoryModule({
         <div className="bo-card">
           <div className="bo-card-head">
             <div>
-              <div className="eyebrow">Mo Sandale · Contrôle instantané des pointures</div>
+              <div className="eyebrow">Pointures Mo Sandale</div>
               <h3>Disponibilité par pointure (cliquer pour basculer épuisé / dispo)</h3>
             </div>
           </div>

@@ -12,17 +12,24 @@ import { calculateTotals, evaluatePromoCode } from './pricing';
 const productsById = new Map(INITIAL_DB.products.map((p) => [p.id, p]));
 
 describe('Rak Group Back-Office RBAC, Promotions, Analytics & CSV', () => {
-  it('enforces RBAC module permissions and brand lock for all 7 roles', () => {
+  it('enforces RBAC module permissions and brand lock for all 8 roles', () => {
     expect(canAccessModule('super_admin', 'team')).toBe(true);
+    expect(canAccessModule('super_admin', 'settings')).toBe(true);
     expect(getRoleBrandScope('super_admin')).toBe('all');
 
     expect(getRoleBrandScope('manager_hair')).toBe('hair');
     expect(canAccessModule('manager_hair', 'catalog')).toBe(true);
     expect(canAccessModule('manager_hair', 'team')).toBe(false);
+    expect(canAccessModule('manager_hair', 'settings')).toBe(false);
+
+    expect(getRoleBrandScope('manager_epices')).toBe('epices');
+    expect(canAccessModule('manager_epices', 'catalog')).toBe(true);
+    expect(canAccessModule('manager_epices', 'settings')).toBe(false);
 
     expect(canAccessModule('logistics', 'orders')).toBe(true);
     expect(canAccessModule('logistics', 'inventory')).toBe(true);
     expect(canAccessModule('logistics', 'promotions')).toBe(false);
+    expect(canAccessModule('logistics', 'settings')).toBe(false);
 
     expect(canAccessModule('sav', 'sav')).toBe(true);
     expect(canAccessModule('sav', 'catalog')).toBe(false);
@@ -89,6 +96,7 @@ describe('Rak Group Back-Office RBAC, Promotions, Analytics & CSV', () => {
 
     const essenceStats = computeAnalytics(INITIAL_DB, 'essence');
     expect(essenceStats.totalRevenue).toBe(groupStats.brandNet.essence);
+    expect(groupStats.stockValueByBrand.epices).toBeGreaterThan(0);
   });
 
   it('generates RFC-4180 CSV with BOM and parses catalog CSV with validation', () => {
@@ -104,13 +112,15 @@ describe('Rak Group Back-Office RBAC, Promotions, Analytics & CSV', () => {
       [
         'marque;categorie;nom;sous_titre;prix;stock;badge;description',
         'essence;Parfums;Oud Royal;Eau de parfum;42000;15;Nouveau;Boisé intense',
+        'epices;Épices pures;Gingembre Bio;Racine moulue;5000;30;Bio;100% naturel',
         'inconnue;Test;Produit KO;;10000;5;;',
       ].join('\n')
     );
-    expect(parsed.valid).toHaveLength(1);
+    expect(parsed.valid).toHaveLength(2);
     expect(parsed.valid[0].brand).toBe('essence');
     expect(parsed.valid[0].price).toBe(42000);
+    expect(parsed.valid[1].brand).toBe('epices');
     expect(parsed.errors).toHaveLength(1);
-    expect(parsed.errors[0].line).toBe(3);
+    expect(parsed.errors[0].line).toBe(4);
   });
 });

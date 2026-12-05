@@ -1,4 +1,4 @@
-export type BrandId = 'essence' | 'hair' | 'sandale';
+export type BrandId = 'essence' | 'hair' | 'sandale' | 'epices';
 
 export type ProductShape =
   | 'bottle'
@@ -14,11 +14,16 @@ export type ProductShape =
   | 'sandal'
   | 'mule'
   | 'heel'
-  | 'sneaker';
+  | 'sneaker'
+  | 'jar'
+  | 'pouch';
 
 export interface Brand {
   id: BrandId;
   name: string;
+  shortName: string;
+  logo: string;
+  cover: string;
   verb: string;
   zone: string;
   color: string;
@@ -93,6 +98,11 @@ export interface Product {
   fit?: string;
   colors?: string;
   limited?: { total: number; left: number; no: string };
+  // Vos Épices 100% BIO
+  origin?: string;
+  bioCert?: string;
+  intensity?: string;
+  usage?: string;
 }
 
 export interface VariantSelection {
@@ -293,15 +303,32 @@ export interface FlashSale {
 }
 
 export interface StoreSettings {
+  storeName: string;
+  contactEmail: string;
+  contactPhone: string;
+  whatsappNumber: string;
+  supportHours: string;
   lookDiscountRate: number;
   lookDiscountEnabled: boolean;
   lookStackableWithPercentPromo: boolean;
   freeShippingThreshold: number;
+  standardShippingFee: number;
+  expressShippingFee: number;
+  relayShippingFee: number;
   limitedMaxQtyPerCustomer: number;
   loyaltyFcfaPerPoint: number;
   announcementBar: string;
   giftWrapFee: number;
   defaultLowStockThreshold: number;
+  allowGuestCheckout: boolean;
+  autoApproveReviews: boolean;
+  maintenanceMode: boolean;
+}
+
+export interface CustomerPreferences {
+  preferredShipping: 'standard' | 'express' | 'relay' | 'pickup';
+  giftWrapByDefault: boolean;
+  newsletterFrequency: 'launches' | 'weekly' | 'monthly';
 }
 
 export type StockMovementType = 'restock' | 'order' | 'adjustment' | 'return';
@@ -353,6 +380,7 @@ export interface CrmCustomer {
     sms: boolean;
     profiling: boolean;
   };
+  preferences?: CustomerPreferences;
   notes: string;
   createdAt: string;
 }
@@ -410,6 +438,7 @@ export type AdminRole =
   | 'manager_essence'
   | 'manager_hair'
   | 'manager_sandale'
+  | 'manager_epices'
   | 'logistics'
   | 'sav'
   | 'marketing';
@@ -423,7 +452,8 @@ export type AdminModuleId =
   | 'customers'
   | 'sav'
   | 'content'
-  | 'team';
+  | 'team'
+  | 'settings';
 
 export interface StaffUser {
   id: string;
@@ -434,6 +464,31 @@ export interface StaffUser {
   active: boolean;
   lastLoginAt: string;
 }
+
+export interface Category {
+  id: string;
+  slug: string;
+  name: string;
+  brand: BrandId;
+  description: string;
+  image: string;
+  featured?: boolean;
+  active: boolean;
+  order: number;
+}
+
+export interface AuthUser {
+  id: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  city: string;
+  role: 'customer' | 'admin';
+  passwordHash: string;
+  createdAt: string;
+}
+
+export type PublicAuthUser = Omit<AuthUser, 'passwordHash'>;
 
 export interface AuditLog {
   id: string;
@@ -448,6 +503,8 @@ export interface AuditLog {
 
 export interface StoreDb {
   products: Product[];
+  categories: Category[];
+  authUsers: AuthUser[];
   orders: Order[];
   savTickets: SavTicket[];
   adviceRequests: AdviceRequest[];

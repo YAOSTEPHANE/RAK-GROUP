@@ -178,6 +178,7 @@ export function RevenueAnalyticsChart({
     essence: true,
     hair: true,
     sandale: true,
+    epices: true,
   });
 
   const visibleBrands: BrandId[] = useMemo(() => {
@@ -282,7 +283,7 @@ export function RevenueAnalyticsChart({
     <section className="bo-card bo-chart-card">
       <div className="bo-chart-header">
         <div>
-          <div className="eyebrow">Performance financière · Multi-vues</div>
+          <div className="eyebrow">Performance financière</div>
           <h3>Évolution du chiffre d&apos;affaires</h3>
         </div>
 
@@ -397,6 +398,10 @@ export function RevenueAnalyticsChart({
                 <linearGradient id="rak-chart-sandale-area" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor={BRANDS.sandale.color} stopOpacity="0.22" />
                   <stop offset="100%" stopColor={BRANDS.sandale.color} stopOpacity="0.01" />
+                </linearGradient>
+                <linearGradient id="rak-chart-epices-area" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={BRANDS.epices.color} stopOpacity="0.22" />
+                  <stop offset="100%" stopColor={BRANDS.epices.color} stopOpacity="0.01" />
                 </linearGradient>
               </defs>
 
@@ -978,7 +983,7 @@ export function ExecutiveRadialGauges({
       <div className="bo-dark-panel-head">
         <div>
           <div className="eyebrow" style={{ color: '#D9BC84' }}>
-            Gouvernance &amp; Garde-fous PRD
+            Gouvernance Maison
           </div>
           <h3>Indice de performance Maison Rak Group</h3>
         </div>
@@ -1131,16 +1136,18 @@ export function TopProductsChart({ topProducts }: { topProducts: TopProductStat[
         <p className="muted">Aucune vente enregistrée.</p>
       ) : (
         <div className="bo-rank-list">
-          {topProducts.map((tp, idx) => {
+          {topProducts.map((tp) => {
             const ratioPct = Math.round((tp.revenue / maxRev) * 100);
             const brand = BRANDS[tp.brand];
             return (
               <div key={tp.id} className="bo-rank-row">
                 <div className="bo-rank-row-top">
                   <div className="bo-rank-identity">
-                    <span className={`bo-rank-badge${idx < 3 ? ' podium' : ''}`}>
-                      #{idx + 1}
-                    </span>
+                    <span
+                      className="bo-rank-dot"
+                      style={{ background: brand.color }}
+                      aria-hidden="true"
+                    />
                     <div>
                       <b>{tp.name}</b>
                       <div className="muted" style={{ fontSize: 12 }}>

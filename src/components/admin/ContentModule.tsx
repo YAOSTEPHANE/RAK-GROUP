@@ -199,7 +199,7 @@ export function ContentModule({
         <div className="bo-card">
           <div className="bo-card-head">
             <div>
-              <div className="eyebrow">Merchandising « Composer mon look » (LOOK-03)</div>
+              <div className="eyebrow">Merchandising « Composer mon look »</div>
               <h3>Looks prêts à porter (synchronisés sur /look)</h3>
             </div>
             <button
@@ -258,7 +258,7 @@ export function ContentModule({
                       </button>
                     </div>
                   </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+                  <div className="bo-look-mini-grid">
                     {[hair, essence, sandale].map(
                       (p, i) =>
                         p && (
@@ -294,7 +294,7 @@ export function ContentModule({
             <div className="bo-card">
               <div className="bo-card-head">
                 <div>
-                  <div className="eyebrow">En-tête boutique (PublicHeader)</div>
+                  <div className="eyebrow">En-tête boutique</div>
                   <h3>Bandeau d&apos;annonce global</h3>
                 </div>
                 <button
@@ -351,8 +351,8 @@ export function ContentModule({
                   flexWrap: 'wrap',
                 }}
               >
-                <div style={{ flex: 1, minWidth: 240 }}>
-                  <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 4 }}>
+                <div style={{ flex: '1 1 220px', minWidth: 0 }}>
+                  <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 4, flexWrap: 'wrap' }}>
                     <span className="bo-pill">
                       {p.brand === 'all' ? 'Maison Rak Group' : BRANDS[p.brand].name}
                     </span>

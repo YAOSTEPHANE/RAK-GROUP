@@ -107,7 +107,7 @@ export function TeamSecurityModule({
         <div className="bo-card">
           <div className="bo-card-head">
             <div>
-              <div className="eyebrow">Sécurité Back-Office · 2FA &amp; Contrôle d&apos;accès</div>
+              <div className="eyebrow">Sécurité Back-Office</div>
               <h3>Membres habilités</h3>
             </div>
             <button
@@ -230,7 +230,7 @@ export function TeamSecurityModule({
         <div className="bo-card">
           <div className="bo-card-head">
             <div>
-              <div className="eyebrow">Gouvernance multi-marques (BO-01 à BO-05)</div>
+              <div className="eyebrow">Gouvernance multi-marques</div>
               <h3>Matrice des rôles et périmètres</h3>
             </div>
           </div>

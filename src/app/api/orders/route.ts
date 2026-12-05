@@ -10,7 +10,7 @@ import type { BrandId, CartItem, Order, OrderItemSnapshot, PaymentId, ShippingId
 
 export async function GET() {
   const db = readDb();
-  const brandTotals: Record<BrandId, number> = { essence: 0, hair: 0, sandale: 0 };
+  const brandTotals: Record<BrandId, number> = { essence: 0, hair: 0, sandale: 0, epices: 0 };
   let multiBrandOrders = 0;
 
   for (const order of db.orders) {

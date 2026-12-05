@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { ProductArt } from '@/components/ProductArt';
 import { ProductCard } from '@/components/ProductCard';
+import { PaymentSecurityBadges } from '@/components/PaymentSecurityBadges';
 import { RatingStars } from '@/components/RatingStars';
 import { useMarketplace } from '@/components/MarketplaceContext';
 import { BRANDS, REVIEWS_BY_BRAND } from '@/data/seed';
@@ -48,11 +49,21 @@ const BRAND_QA: Record<string, Array<{ q: string; a: string }>> = {
   sandale: [
     {
       q: 'L’échange de pointure est-il vraiment gratuit ?',
-      a: 'Oui, Mo Sandale offre l’échange de pointure pendant 30 jours avec réservation immédiate de la nouvelle taille.',
+      a: 'Oui, Mô Sandales offre l’échange de pointure pendant 30 jours avec réservation immédiate de la nouvelle taille.',
     },
     {
       q: 'Que signifie la numérotation sur les séries limitées ?',
       a: 'Chaque paire est gravée et produite en quantité restreinte (ex. 150 exemplaires) avec un maximum de 2 paires par cliente.',
+    },
+  ],
+  epices: [
+    {
+      q: 'Vos épices contiennent-elles du sel, des colorants ou des conservateurs ?',
+      a: 'Non, toutes les créations Vos Épices 100% BIO by Rak’ne sont 100 % pures, issues de l’agriculture biologique, sans sel ajouté ni additif.',
+    },
+    {
+      q: 'Comment préserver la fraîcheur après ouverture ?',
+      a: 'Refermez soigneusement le pot en verre hermétique et conservez-le dans un endroit sec, à l’abri de la lumière directe et de la chaleur.',
     },
   ],
 };
@@ -519,6 +530,47 @@ export function ProductDetailClient({
             </>
           )}
 
+          {product.brand === 'epices' && product.variants && (
+            <>
+              <div className="specs">
+                <div className="spec">
+                  <span>Origine</span>
+                  <b>{product.origin || 'Terroirs bio'}</b>
+                </div>
+                <div className="spec">
+                  <span>Certification</span>
+                  <b>{product.bioCert || '100 % BIO'}</b>
+                </div>
+                <div className="spec">
+                  <span>Intensité</span>
+                  <b>{product.intensity || 'Aromatique'}</b>
+                </div>
+              </div>
+              {product.usage && (
+                <p className="hint" style={{ marginTop: 8 }}>
+                  <b>En cuisine :</b> {product.usage}.
+                </p>
+              )}
+              <div className="opt-label">
+                <span>{product.variants.length > 1 ? 'Format / Poids' : 'Conditionnement'}</span>
+                <span className="muted">{product.variants[sel.v]?.l}</span>
+              </div>
+              <div className="opts">
+                {product.variants.map((v, i) => (
+                  <button
+                    key={v.l}
+                    type="button"
+                    className={`opt ${sel.v === i ? 'active' : ''}`}
+                    onClick={() => setSel((prev) => ({ ...prev, v: i }))}
+                  >
+                    {v.l}
+                    <small>{formatFcfa(v.p)}</small>
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+
           {restockTarget && (
             <form className="pdp-restock-box" onSubmit={submitRestockAlert}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13.5, fontWeight: 500 }}>
@@ -590,7 +642,12 @@ export function ProductDetailClient({
             </div>
             <div>
               <ShieldCheck size={19} color="#B08D57" />
-              <span>Paiement unique et sécurisé : carte, PayPal, Mobile Money, 3× sans frais</span>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <span>Paiement unique et sécurisé : carte, PayPal, Mobile Money, 3× sans frais</span>
+                <div style={{ marginTop: 8 }}>
+                  <PaymentSecurityBadges variant="compact" showHeader={false} />
+                </div>
+              </div>
             </div>
           </div>
 
@@ -674,6 +731,24 @@ export function ProductDetailClient({
                     <tr>
                       <td>Chaussant</td>
                       <td>{product.fit}</td>
+                    </tr>
+                  )}
+                  {product.origin && (
+                    <tr>
+                      <td>Origine</td>
+                      <td>{product.origin}</td>
+                    </tr>
+                  )}
+                  {product.bioCert && (
+                    <tr>
+                      <td>Certification</td>
+                      <td>{product.bioCert}</td>
+                    </tr>
+                  )}
+                  {product.usage && (
+                    <tr>
+                      <td>Utilisation</td>
+                      <td>{product.usage}</td>
                     </tr>
                   )}
                 </tbody>

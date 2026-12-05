@@ -20,6 +20,10 @@ const PRODUCT_IMAGES: Record<string, string> = {
   s4: '/images/products/s4.png',
   s5: '/images/products/s5.png',
   s6: '/images/products/s6.png',
+  p1: '/images/products/p1.svg',
+  p2: '/images/products/p2.svg',
+  p3: '/images/products/p3.svg',
+  p4: '/images/products/p4.svg',
 };
 
 const SHAPE_FALLBACK: Record<ProductShape, string> = {
@@ -37,6 +41,8 @@ const SHAPE_FALLBACK: Record<ProductShape, string> = {
   mule: '/images/products/s2.png',
   heel: '/images/products/s5.png',
   sneaker: '/images/products/s4.png',
+  jar: '/images/products/p1.svg',
+  pouch: '/images/products/p3.svg',
 };
 
 export function ProductArt({

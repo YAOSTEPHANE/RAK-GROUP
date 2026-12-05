@@ -30,6 +30,7 @@ export const ALL_ADMIN_MODULES: Array<{ id: AdminModuleId; label: string }> = [
   { id: 'sav', label: 'SAV, Retours & Conseils' },
   { id: 'content', label: 'Contenus, Looks & Avis' },
   { id: 'team', label: 'Équipe, Rôles & Audit' },
+  { id: 'settings', label: 'Paramètres' },
 ];
 
 export const ROLE_CONFIG: Record<AdminRole, RoleDefinition> = {
@@ -37,9 +38,9 @@ export const ROLE_CONFIG: Record<AdminRole, RoleDefinition> = {
     id: 'super_admin',
     label: 'Super-Admin Groupe',
     shortLabel: 'Super-Admin',
-    description: 'Accès total aux 3 marques, paramètres financiers, équipe et sécurité.',
+    description: 'Accès total aux 4 marques, paramètres financiers, équipe et sécurité.',
     brandScope: 'all',
-    modules: ['overview', 'orders', 'catalog', 'inventory', 'promotions', 'customers', 'sav', 'content', 'team'],
+    modules: ['overview', 'orders', 'catalog', 'inventory', 'promotions', 'customers', 'sav', 'content', 'team', 'settings'],
     color: '#1B1613',
   },
   manager_essence: {
@@ -53,21 +54,30 @@ export const ROLE_CONFIG: Record<AdminRole, RoleDefinition> = {
   },
   manager_hair: {
     id: 'manager_hair',
-    label: 'Manager Rak Hair',
+    label: "Manager Rak'hair",
     shortLabel: 'Manager Hair',
-    description: "Gestion restreinte à l'univers Rak Hair + conseils capillaires personnalisés.",
+    description: "Gestion restreinte à l'univers Rak'hair + conseils capillaires personnalisés.",
     brandScope: 'hair',
     modules: ['overview', 'orders', 'catalog', 'inventory', 'promotions', 'sav', 'content'],
     color: '#8A5A2B',
   },
   manager_sandale: {
     id: 'manager_sandale',
-    label: 'Manager Mo Sandale',
-    shortLabel: 'Manager Sandale',
-    description: "Gestion restreinte à l'univers Mo Sandale (pointures, séries limitées, retours taille).",
+    label: 'Manager Mô Sandales',
+    shortLabel: 'Manager Sandales',
+    description: "Gestion restreinte à l'univers Mô Sandales (pointures, séries limitées, retours taille).",
     brandScope: 'sandale',
     modules: ['overview', 'orders', 'catalog', 'inventory', 'promotions', 'sav', 'content'],
     color: '#2F6B5E',
+  },
+  manager_epices: {
+    id: 'manager_epices',
+    label: 'Manager Vos Épices BIO',
+    shortLabel: 'Manager Épices',
+    description: "Gestion restreinte à l'univers Vos Épices 100% BIO (catalogue bio, lots, coffrets).",
+    brandScope: 'epices',
+    modules: ['overview', 'orders', 'catalog', 'inventory', 'promotions', 'sav', 'content'],
+    color: '#4D6B2A',
   },
   logistics: {
     id: 'logistics',
@@ -112,6 +122,7 @@ export interface MonthlyRevenuePoint {
   essence: number;
   hair: number;
   sandale: number;
+  epices: number;
   total: number;
   orders: number;
   aov: number;
@@ -189,9 +200,9 @@ export function computeAnalytics(db: StoreDb, brandScope: BrandId | 'all' = 'all
   const activeOrders = db.orders.filter((o) => o.status !== 5);
   const scopedOrders = activeOrders.filter((o) => orderMatchesBrand(o, brandScope));
 
-  const brandNet: Record<BrandId, number> = { essence: 0, hair: 0, sandale: 0 };
-  const brandGross: Record<BrandId, number> = { essence: 0, hair: 0, sandale: 0 };
-  const brandDiscount: Record<BrandId, number> = { essence: 0, hair: 0, sandale: 0 };
+  const brandNet: Record<BrandId, number> = { essence: 0, hair: 0, sandale: 0, epices: 0 };
+  const brandGross: Record<BrandId, number> = { essence: 0, hair: 0, sandale: 0, epices: 0 };
+  const brandDiscount: Record<BrandId, number> = { essence: 0, hair: 0, sandale: 0, epices: 0 };
 
   let totalRevenue = 0;
   let multiBrandOrders = 0;
@@ -231,7 +242,7 @@ export function computeAnalytics(db: StoreDb, brandScope: BrandId | 'all' = 'all
   // Stock metrics
   const defaultThreshold = db.storeSettings?.defaultLowStockThreshold ?? 15;
   const scopedProducts = db.products.filter((p) => brandScope === 'all' || p.brand === brandScope);
-  const stockValueByBrand: Record<BrandId, number> = { essence: 0, hair: 0, sandale: 0 };
+  const stockValueByBrand: Record<BrandId, number> = { essence: 0, hair: 0, sandale: 0, epices: 0 };
   let stockValue = 0;
   let lowStockCount = 0;
   let outOfStockCount = 0;
@@ -284,6 +295,7 @@ export function computeAnalytics(db: StoreDb, brandScope: BrandId | 'all' = 'all
         essence: 0,
         hair: 0,
         sandale: 0,
+        epices: 0,
         total: 0,
         orders: 0,
         aov: 0,
@@ -567,10 +579,12 @@ export function parseCatalogCsv(csvText: string): CsvImportResult {
     let brand: BrandId | null = null;
     if (rawBrand === 'essence' || rawBrand.includes("rak'essence") || rawBrand.includes('essence')) {
       brand = 'essence';
-    } else if (rawBrand === 'hair' || rawBrand.includes('rak hair')) {
+    } else if (rawBrand === 'hair' || rawBrand.includes('rak hair') || rawBrand.includes("rak'hair")) {
       brand = 'hair';
-    } else if (rawBrand === 'sandale' || rawBrand.includes('mo sandale')) {
+    } else if (rawBrand === 'sandale' || rawBrand.includes('sandale') || rawBrand.includes('mô')) {
       brand = 'sandale';
+    } else if (rawBrand === 'epices' || rawBrand.includes('épice') || rawBrand.includes('epice') || rawBrand.includes('bio')) {
+      brand = 'epices';
     }
 
     const name = cols[nameIdx] ?? '';
@@ -578,7 +592,7 @@ export function parseCatalogCsv(csvText: string): CsvImportResult {
     const stock = stockIdx >= 0 ? Number(cols[stockIdx] ?? '20') : 20;
 
     if (!brand) {
-      errors.push({ line: i + 1, message: `Marque inconnue « ${cols[brandIdx] ?? ''} » (attendu : essence, hair ou sandale).` });
+      errors.push({ line: i + 1, message: `Marque inconnue « ${cols[brandIdx] ?? ''} » (attendu : essence, hair, sandale ou epices).` });
       continue;
     }
     if (!name.trim()) {
@@ -611,7 +625,8 @@ export function buildNewProduct(
   existingCount: number
 ): Product {
   const brand = body.brand!;
-  const prefix = brand === 'essence' ? 'e' : brand === 'hair' ? 'h' : 's';
+  const prefix =
+    brand === 'essence' ? 'e' : brand === 'hair' ? 'h' : brand === 'epices' ? 'p' : 's';
   const stock = Math.max(0, Number(body.stock ?? 20));
   const id = `${prefix}${existingCount + 1}-${Date.now().toString(36).slice(-3)}${Math.random()
     .toString(36)
@@ -632,18 +647,33 @@ export function buildNewProduct(
     name: body.name!.trim(),
     sub: body.sub?.trim() || body.cat!,
     shape:
-      body.shape || (brand === 'essence' ? 'bottle' : brand === 'hair' ? 'wig' : 'sandal'),
+      body.shape ||
+      (brand === 'essence'
+        ? 'bottle'
+        : brand === 'hair'
+          ? 'wig'
+          : brand === 'epices'
+            ? 'jar'
+            : 'sandal'),
     c:
       body.c ||
-      (brand === 'essence' ? '#7A3E5C' : brand === 'hair' ? '#2B1D16' : '#2F6B5E'),
-    image: body.image || `/images/products/${prefix}1.png`,
+      (brand === 'essence'
+        ? '#7A3E5C'
+        : brand === 'hair'
+          ? '#2B1D16'
+          : brand === 'epices'
+            ? '#4D6B2A'
+            : '#2F6B5E'),
+    image:
+      body.image ||
+      (brand === 'epices' ? '/images/products/p1.svg' : `/images/products/${prefix}1.png`),
     bg: body.bg,
     badge: body.badge || undefined,
     old: typeof body.old === 'number' && body.old > 0 ? body.old : undefined,
     rating: typeof body.rating === 'number' ? body.rating : 5.0,
     reviews: typeof body.reviews === 'number' ? body.reviews : 0,
     stock,
-    desc: body.desc?.trim() || 'Nouvelle création Rak Group.',
+    desc: body.desc?.trim() || "Nouvelle création Rak'ne — Belle Allure.",
     sku: body.sku?.trim() || `RG-${brand.toUpperCase().slice(0, 3)}-${String(existingCount + 101)}`,
     lowStockThreshold:
       typeof body.lowStockThreshold === 'number' ? body.lowStockThreshold : 15,
@@ -651,7 +681,7 @@ export function buildNewProduct(
     preorderDate: body.preorderDate || undefined,
     active: body.active !== undefined ? body.active : true,
     seo: body.seo ?? {
-      title: `${body.name!.trim()} · Rak Group`,
+      title: `${body.name!.trim()} · Rak'ne — Belle Allure`,
       description: (body.desc || body.sub || body.cat || '').slice(0, 155),
       slug,
     },
@@ -681,6 +711,15 @@ export function buildNewProduct(
     product.base = Number(body.base ?? body.price ?? 95000);
     product.li = Number(body.li ?? 15000);
     product.di = Number(body.di ?? 12000);
+  } else if (brand === 'epices') {
+    product.origin = body.origin || "Afrique de l'Ouest";
+    product.bioCert = body.bioCert || '100 % Agriculture Biologique';
+    product.intensity = body.intensity || 'Aromatique';
+    product.usage = body.usage || 'Cuisine quotidienne & marinades';
+    product.variants =
+      body.variants && body.variants.length > 0
+        ? body.variants
+        : [{ l: '100 g · Pot verre', p: Number(body.price ?? 5500) }];
   } else {
     product.price = Number(body.price ?? 39000);
     product.sizes = body.sizes && body.sizes.length > 0 ? body.sizes : [36, 37, 38, 39, 40, 41, 42];

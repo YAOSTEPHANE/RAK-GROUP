@@ -34,12 +34,12 @@ export function BlogClient({
     <div className="container" style={{ paddingBottom: 80 }}>
       <div className="page-title">
         <div className="eyebrow" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-          <BookOpen size={12} color="#B08D57" /> Le Journal Rak Group
+          <BookOpen size={12} color="#B08D57" /> Le Journal Rak&apos;ne
         </div>
         <h1>Conseils, routines &amp; savoir-faire</h1>
         <p className="muted" style={{ marginTop: 8, maxWidth: 620 }}>
-          Guides capillaires Rak Hair, rituels de sillage Rak&apos;Essence et entretien du cuir Mo
-          Sandale rédigés par les équipes de la Maison.
+          Guides capillaires Rak&apos;hair, rituels de sillage Rak&apos;Essence, entretien du cuir
+          Mô Sandales et astuces Vos Épices 100% BIO rédigés par les équipes de la Maison.
         </p>
       </div>
 
@@ -73,7 +73,7 @@ export function BlogClient({
             const coverImg =
               post.brand === 'all'
                 ? '/images/products/e5.png'
-                : `/images/brands/${post.brand}.png`;
+                : BRANDS[post.brand].cover;
             return (
               <article key={post.id} className="blog-card">
                 <div className="blog-card-media">
@@ -134,7 +134,7 @@ export function BlogClient({
                 src={
                   activePost.brand === 'all'
                     ? '/images/products/e5.png'
-                    : `/images/brands/${activePost.brand}.png`
+                    : BRANDS[activePost.brand].cover
                 }
                 alt={activePost.title}
               />
