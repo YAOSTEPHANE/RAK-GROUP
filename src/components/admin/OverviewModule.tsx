@@ -2,10 +2,11 @@
 
 import React, { useMemo } from 'react';
 import {
-  AlertTriangle,
+  ArrowDownRight,
   ArrowRight,
-  Download,
+  ArrowUpRight,
   Headphones,
+  Minus,
   Package,
   ShoppingBag,
   Sparkles,
@@ -15,11 +16,32 @@ import { BRANDS, BRAND_ORDER } from '@/data/seed';
 import { computeAnalytics, downloadCsv, toCsv } from '@/lib/admin-helpers';
 import { formatFcfa } from '@/lib/pricing';
 import type { AdminContextProps } from './AdminShell';
+import {
+  BrandRevenueDonutChart,
+  ExecutiveRadialGauges,
+  MiniSparkline,
+  OrderPipelineChart,
+  PaymentAndSegmentAnalytics,
+  RevenueAnalyticsChart,
+  TopProductsChart,
+} from './AdminCharts';
 
 export function OverviewModule({ db, brandScope, navigateTo, notify }: AdminContextProps) {
   const analytics = useMemo(() => computeAnalytics(db, brandScope), [db, brandScope]);
-  const maxMonthTotal = Math.max(1, ...analytics.monthlySeries.map((m) => m.total));
   const visibleBrands = brandScope === 'all' ? BRAND_ORDER : [brandScope];
+
+  const revSpark = analytics.monthlySeries.map((m) => m.total);
+  const aovSpark = analytics.monthlySeries.map((m) => m.aov);
+  const multiSpark = analytics.monthlySeries.map((m) =>
+    m.orders > 0 ? Math.round((m.multiBrandCount / m.orders) * 100) : 0
+  );
+
+  const activeStaffCount = db.staffUsers.filter((u) => u.active).length;
+  const non2FaCount = db.staffUsers.filter((u) => u.active && !u.twoFactorEnabled).length;
+  const stockBrandTotal = visibleBrands.reduce(
+    (sum, b) => sum + analytics.stockValueByBrand[b],
+    0
+  );
 
   function exportAccountingCsv() {
     const headers = ['Marque', 'CA Brut (FCFA)', 'Remises proratisées (FCFA)', 'CA Net ventilé (FCFA)', 'Part (%)'];
@@ -42,6 +64,7 @@ export function OverviewModule({ db, brandScope, navigateTo, notify }: AdminCont
 
   return (
     <>
+      {/* 1. Executive KPI Strip with Real-Time Sparklines & Micro-Gauges */}
       <div className="bo-kpi-grid">
         <div className="bo-kpi">
           <div className="bo-kpi-top">
@@ -49,6 +72,27 @@ export function OverviewModule({ db, brandScope, navigateTo, notify }: AdminCont
             <TrendingUp size={16} color="#B08D57" />
           </div>
           <b>{formatFcfa(analytics.totalRevenue)}</b>
+          <div className="bo-kpi-foot">
+            <span
+              className={`bo-trend-pill ${
+                analytics.revenueGrowthPct > 0
+                  ? 'up'
+                  : analytics.revenueGrowthPct < 0
+                    ? 'down'
+                    : 'flat'
+              }`}
+            >
+              {analytics.revenueGrowthPct > 0 ? (
+                <ArrowUpRight size={11} />
+              ) : analytics.revenueGrowthPct < 0 ? (
+                <ArrowDownRight size={11} />
+              ) : (
+                <Minus size={11} />
+              )}
+              {analytics.revenueGrowthPct > 0 ? `+${analytics.revenueGrowthPct}` : analytics.revenueGrowthPct} %
+            </span>
+            <MiniSparkline values={revSpark} color="#B08D57" idSuffix="ca" />
+          </div>
           <div className="bo-kpi-sub">
             <span>{analytics.totalOrders} commande(s) active(s)</span>
           </div>
@@ -59,6 +103,27 @@ export function OverviewModule({ db, brandScope, navigateTo, notify }: AdminCont
             <span className="eyebrow">Panier moyen</span>
           </div>
           <b>{formatFcfa(analytics.averageOrderValue)}</b>
+          <div className="bo-kpi-foot">
+            <span
+              className={`bo-trend-pill ${
+                analytics.aovGrowthPct > 0
+                  ? 'up'
+                  : analytics.aovGrowthPct < 0
+                    ? 'down'
+                    : 'flat'
+              }`}
+            >
+              {analytics.aovGrowthPct > 0 ? (
+                <ArrowUpRight size={11} />
+              ) : analytics.aovGrowthPct < 0 ? (
+                <ArrowDownRight size={11} />
+              ) : (
+                <Minus size={11} />
+              )}
+              {analytics.aovGrowthPct > 0 ? `+${analytics.aovGrowthPct}` : analytics.aovGrowthPct} %
+            </span>
+            <MiniSparkline values={aovSpark} color="#8A5A2B" idSuffix="aov" />
+          </div>
           <div className="bo-kpi-sub">
             <span className="bo-target-tag good">Cible PRD : +25 %</span>
           </div>
@@ -69,9 +134,15 @@ export function OverviewModule({ db, brandScope, navigateTo, notify }: AdminCont
             <span className="eyebrow">Commandes multi-marques</span>
           </div>
           <b>{analytics.multiBrandRate} %</b>
-          <div className="bo-kpi-sub">
+          <div className="bo-kpi-foot">
             <span className={`bo-target-tag ${analytics.multiBrandRate >= 20 ? 'good' : 'warn'}`}>
-              Cible ≥ 20 % ({analytics.multiBrandOrders}/{analytics.totalOrders})
+              Cible ≥ 20 %
+            </span>
+            <MiniSparkline values={multiSpark} color="#7A3E5C" idSuffix="multi" />
+          </div>
+          <div className="bo-kpi-sub">
+            <span>
+              {analytics.multiBrandOrders}/{analytics.totalOrders} commandes panachées
             </span>
           </div>
         </div>
@@ -81,6 +152,14 @@ export function OverviewModule({ db, brandScope, navigateTo, notify }: AdminCont
             <span className="eyebrow">Retour taille Mo Sandale</span>
           </div>
           <b>{analytics.sandaleSizeReturnRate} %</b>
+          <div className="bo-kpi-microbar" aria-hidden="true">
+            <span
+              style={{
+                width: `${Math.min(100, Math.round((analytics.sandaleSizeReturnRate / 8) * 100))}%`,
+                background: analytics.sandaleSizeReturnRate < 8 ? '#2F6B5E' : '#B84A39',
+              }}
+            />
+          </div>
           <div className="bo-kpi-sub">
             <span className={`bo-target-tag ${analytics.sandaleSizeReturnRate < 8 ? 'good' : 'warn'}`}>
               Garde-fou &lt; 8 %
@@ -93,9 +172,17 @@ export function OverviewModule({ db, brandScope, navigateTo, notify }: AdminCont
             <span className="eyebrow">SAV &amp; Conseils ouverts</span>
           </div>
           <b>{analytics.openSavCount + analytics.pendingAdviceCount}</b>
+          <div className="bo-kpi-microbar" aria-hidden="true">
+            <span
+              style={{
+                width: `${analytics.savResolutionRate}%`,
+                background: '#7A3E5C',
+              }}
+            />
+          </div>
           <div className="bo-kpi-sub">
             <span>
-              {analytics.openSavCount} SAV · {analytics.pendingAdviceCount} Rak Hair
+              {analytics.openSavCount} SAV · {analytics.pendingAdviceCount} Rak Hair ({analytics.savResolutionRate} % résolus)
             </span>
           </div>
         </div>
@@ -105,6 +192,21 @@ export function OverviewModule({ db, brandScope, navigateTo, notify }: AdminCont
             <span className="eyebrow">Valeur stock</span>
           </div>
           <b>{formatFcfa(analytics.stockValue)}</b>
+          <div className="bo-kpi-brand-bar" aria-hidden="true">
+            {visibleBrands.map((b) => {
+              const w =
+                stockBrandTotal > 0
+                  ? (analytics.stockValueByBrand[b] / stockBrandTotal) * 100
+                  : 100 / visibleBrands.length;
+              return (
+                <span
+                  key={b}
+                  style={{ width: `${w}%`, background: BRANDS[b].color }}
+                  title={`${BRANDS[b].name} : ${formatFcfa(analytics.stockValueByBrand[b])}`}
+                />
+              );
+            })}
+          </div>
           <div className="bo-kpi-sub">
             <span>
               {analytics.outOfStockCount} rupture · {analytics.lowStockCount} alerte(s)
@@ -113,160 +215,46 @@ export function OverviewModule({ db, brandScope, navigateTo, notify }: AdminCont
         </div>
       </div>
 
-      {/* Ventilation comptable multi-marques */}
-      <div className="bo-card">
-        <div className="bo-card-head">
-          <div>
-            <div className="eyebrow">Ventilation comptable automatique</div>
-            <h3>Chiffre d&apos;affaires net par univers</h3>
-          </div>
-          <button type="button" className="bo-btn bo-btn-sm" onClick={exportAccountingCsv}>
-            <Download size={14} /> Export CSV comptable
-          </button>
-        </div>
+      {/* 2. Hero Analytics Row: Interactive Multi-View Chart + Interactive Accounting Donut */}
+      <div className="bo-analytics-hero">
+        <RevenueAnalyticsChart
+          series={analytics.monthlySeries}
+          brandScope={brandScope}
+          growthPct={analytics.revenueGrowthPct}
+          onExportCsv={exportAccountingCsv}
+        />
 
-        <div
-          className="bo-grid-3"
-          style={{
-            marginBottom: 18,
-            gridTemplateColumns:
-              visibleBrands.length === 1 ? '1fr' : undefined,
-          }}
-        >
-          {visibleBrands.map((b) => {
-            const brand = BRANDS[b];
-            const pct =
-              analytics.totalBrandNet > 0
-                ? Math.round((analytics.brandNet[b] / analytics.totalBrandNet) * 100)
-                : 0;
-            return (
-              <div
-                key={b}
-                style={{
-                  border: '1px solid var(--line)',
-                  borderRadius: 14,
-                  padding: '16px 18px',
-                  borderLeft: `4px solid ${brand.color}`,
-                  background: 'var(--ivory)',
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <b style={{ color: brand.color, fontSize: 15 }}>{brand.name}</b>
-                  <span className="bo-pill">{pct} %</span>
-                </div>
-                <div style={{ fontFamily: 'var(--font-sans), system-ui, sans-serif', fontSize: 28, fontWeight: 600, margin: '6px 0' }}>
-                  {formatFcfa(analytics.brandNet[b])}
-                </div>
-                <div className="muted" style={{ fontSize: 12 }}>
-                  Brut : {formatFcfa(analytics.brandGross[b])} · Remises : −{formatFcfa(analytics.brandDiscount[b])}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        <div className="admin-rev-bar" style={{ margin: '8px 0 10px' }}>
-          {visibleBrands.map((b) => {
-            const pct =
-              brandScope !== 'all'
-                ? 100
-                : analytics.totalBrandNet > 0
-                  ? (analytics.brandNet[b] / analytics.totalBrandNet) * 100
-                  : 33.3;
-            return (
-              <div
-                key={b}
-                style={{ width: `${pct}%`, background: BRANDS[b].color }}
-                title={`${BRANDS[b].name} : ${Math.round(pct)} %`}
-              />
-            );
-          })}
-        </div>
-        <div className="admin-rev-legend">
-          {visibleBrands.map((b) => {
-            const pct =
-              analytics.totalBrandNet > 0
-                ? Math.round((analytics.brandNet[b] / analytics.totalBrandNet) * 100)
-                : 0;
-            return (
-              <span key={b} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                <i className="ux-dot" style={{ background: BRANDS[b].color }} />
-                <b>{BRANDS[b].name}</b> · {pct} % ({formatFcfa(analytics.brandNet[b])})
-              </span>
-            );
-          })}
-        </div>
+        <BrandRevenueDonutChart
+          brandNet={analytics.brandNet}
+          brandGross={analytics.brandGross}
+          brandDiscount={analytics.brandDiscount}
+          totalBrandNet={analytics.totalBrandNet}
+          brandScope={brandScope}
+          onExportCsv={exportAccountingCsv}
+        />
       </div>
 
-      {/* Graphique mensuel + Centre d'actions */}
+      {/* 3. Dark-Luxury Executive Radial Gauges (PRD Guard-Rails) */}
+      <ExecutiveRadialGauges
+        multiBrandRate={analytics.multiBrandRate}
+        multiBrandOrders={analytics.multiBrandOrders}
+        totalOrders={analytics.totalOrders}
+        sandaleSizeReturnRate={analytics.sandaleSizeReturnRate}
+        savResolutionRate={analytics.savResolutionRate}
+        openSavCount={analytics.openSavCount}
+        twoFactorRate={analytics.twoFactorRate}
+        activeStaffCount={activeStaffCount}
+        onNavigate={(mod) => navigateTo(mod)}
+      />
+
+      {/* 4. Order Pipeline + Quick Operations Center */}
       <div className="bo-grid-2">
-        <div className="bo-card">
-          <div className="bo-card-head">
-            <div>
-              <div className="eyebrow">Tendance mensuelle</div>
-              <h3>Évolution du CA ventilé (FCFA)</h3>
-            </div>
-          </div>
+        <OrderPipelineChart
+          statusMix={analytics.orderStatusMix}
+          onNavigateOrders={() => navigateTo('orders')}
+        />
 
-          {analytics.monthlySeries.length === 0 ? (
-            <p className="muted">Aucune commande sur la période.</p>
-          ) : (
-            <div style={{ width: '100%', overflowX: 'auto' }}>
-              <svg
-                viewBox={`0 0 ${Math.max(420, analytics.monthlySeries.length * 105)} 220`}
-                style={{ width: '100%', height: 220, display: 'block' }}
-                role="img"
-                aria-label="Graphique évolution mensuelle du CA par marque"
-              >
-                {[0.25, 0.5, 0.75, 1].map((ratio) => {
-                  const y = 180 - ratio * 145;
-                  return (
-                    <line
-                      key={ratio}
-                      x1={20}
-                      x2={Math.max(400, analytics.monthlySeries.length * 105 - 15)}
-                      y1={y}
-                      y2={y}
-                      stroke="#E6DBCF"
-                      strokeDasharray="3 4"
-                    />
-                  );
-                })}
-                {analytics.monthlySeries.map((pt, idx) => {
-                  const x = 42 + idx * 96;
-                  const barW = 46;
-                  const hEssence = (pt.essence / maxMonthTotal) * 145;
-                  const hHair = (pt.hair / maxMonthTotal) * 145;
-                  const hSandale = (pt.sandale / maxMonthTotal) * 145;
-                  const ySandale = 180 - hSandale;
-                  const yHair = ySandale - hHair;
-                  const yEssence = yHair - hEssence;
-                  return (
-                    <g key={pt.monthKey}>
-                      <rect x={x} y={ySandale} width={barW} height={hSandale} rx={4} fill={BRANDS.sandale.color}>
-                        <title>{`Mo Sandale : ${formatFcfa(pt.sandale)}`}</title>
-                      </rect>
-                      <rect x={x} y={yHair} width={barW} height={hHair} rx={4} fill={BRANDS.hair.color}>
-                        <title>{`Rak Hair : ${formatFcfa(pt.hair)}`}</title>
-                      </rect>
-                      <rect x={x} y={yEssence} width={barW} height={hEssence} rx={4} fill={BRANDS.essence.color}>
-                        <title>{`Rak'Essence : ${formatFcfa(pt.essence)}`}</title>
-                      </rect>
-                      <text x={x + barW / 2} y={Math.max(16, yEssence - 6)} textAnchor="middle" fontSize="10" fill="#3A322C" fontWeight="600">
-                        {Math.round(pt.total / 1000)}k
-                      </text>
-                      <text x={x + barW / 2} y={202} textAnchor="middle" fontSize="11" fill="#7A6F66">
-                        {pt.label}
-                      </text>
-                    </g>
-                  );
-                })}
-              </svg>
-            </div>
-          )}
-        </div>
-
-        <div className="bo-card">
+        <section className="bo-card">
           <div className="bo-card-head">
             <div>
               <div className="eyebrow">Priorités du jour</div>
@@ -355,96 +343,18 @@ export function OverviewModule({ db, brandScope, navigateTo, notify }: AdminCont
               <ArrowRight size={16} />
             </button>
           </div>
-        </div>
+        </section>
       </div>
 
-      {/* Payment mix & Top Products */}
+      {/* 5. Top Products Ranked Bars + Payment Mix & CRM Segments */}
       <div className="bo-grid-2">
-        <div className="bo-card">
-          <div className="bo-card-head">
-            <div>
-              <div className="eyebrow">Top ventes</div>
-              <h3>Produits les plus performants</h3>
-            </div>
-          </div>
-          {analytics.topProducts.length === 0 ? (
-            <p className="muted">Aucune vente enregistrée.</p>
-          ) : (
-            <div style={{ display: 'grid', gap: 10 }}>
-              {analytics.topProducts.map((tp) => (
-                <div
-                  key={tp.id}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 12,
-                    padding: '10px 12px',
-                    borderRadius: 12,
-                    background: 'var(--ivory)',
-                  }}
-                >
-                  <div>
-                    <b style={{ fontSize: 14 }}>{tp.name}</b>
-                    <div className="muted" style={{ fontSize: 12 }}>
-                      <span style={{ color: BRANDS[tp.brand].color, fontWeight: 600 }}>
-                        {BRANDS[tp.brand].name}
-                      </span>{' '}
-                      · {tp.units} unité(s)
-                    </div>
-                  </div>
-                  <b style={{ fontVariantNumeric: 'tabular-nums' }}>{formatFcfa(tp.revenue)}</b>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+        <TopProductsChart topProducts={analytics.topProducts} />
 
-        <div className="bo-card">
-          <div className="bo-card-head">
-            <div>
-              <div className="eyebrow">Encaissement unique</div>
-              <h3>Répartition des moyens de paiement</h3>
-            </div>
-          </div>
-          <div style={{ display: 'grid', gap: 14 }}>
-            {analytics.paymentMix.map((pm) => (
-              <div key={pm.method}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5, marginBottom: 5 }}>
-                  <b>
-                    {pm.method} <small className="muted">({pm.count} cmd)</small>
-                  </b>
-                  <span>
-                    {pm.pct} % · <b>{formatFcfa(pm.revenue)}</b>
-                  </span>
-                </div>
-                <div className="progress" style={{ margin: 0 }}>
-                  <i style={{ width: `${pm.pct}%` }} />
-                </div>
-              </div>
-            ))}
-          </div>
-          {db.staffUsers.some((u) => !u.twoFactorEnabled && u.active) && (
-            <div
-              style={{
-                marginTop: 18,
-                padding: '10px 12px',
-                borderRadius: 12,
-                background: '#fbf1d6',
-                color: '#7c4d12',
-                fontSize: 12.5,
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-              }}
-            >
-              <AlertTriangle size={15} />
-              <span>
-                Sécurité : {db.staffUsers.filter((u) => !u.twoFactorEnabled && u.active).length} compte(s) équipe sans 2FA activée.
-              </span>
-            </div>
-          )}
-        </div>
+        <PaymentAndSegmentAnalytics
+          paymentMix={analytics.paymentMix}
+          segmentMix={analytics.segmentMix}
+          non2FaCount={non2FaCount}
+        />
       </div>
     </>
   );

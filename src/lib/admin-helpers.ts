@@ -5,6 +5,7 @@ import type {
   AdminRole,
   BrandId,
   Order,
+  OrderStatus,
   Product,
   StoreDb,
 } from './types';
@@ -112,6 +113,26 @@ export interface MonthlyRevenuePoint {
   hair: number;
   sandale: number;
   total: number;
+  orders: number;
+  aov: number;
+  multiBrandCount: number;
+}
+
+export interface OrderStatusStat {
+  status: OrderStatus;
+  label: string;
+  count: number;
+  revenue: number;
+  pct: number;
+  color: string;
+}
+
+export interface CustomerSegmentStat {
+  segment: string;
+  count: number;
+  revenue: number;
+  pct: number;
+  color: string;
 }
 
 export interface TopProductStat {
@@ -148,7 +169,13 @@ export interface AnalyticsSummary {
   outOfStockCount: number;
   pendingAlertsCount: number;
   ordersToPrepareCount: number;
+  revenueGrowthPct: number;
+  aovGrowthPct: number;
+  savResolutionRate: number;
+  twoFactorRate: number;
   monthlySeries: MonthlyRevenuePoint[];
+  orderStatusMix: OrderStatusStat[];
+  segmentMix: CustomerSegmentStat[];
   paymentMix: PaymentStat[];
   topProducts: TopProductStat[];
 }
@@ -241,18 +268,33 @@ export function computeAnalytics(db: StoreDb, brandScope: BrandId | 'all' = 'all
   const monthMap = new Map<string, MonthlyRevenuePoint>();
   const monthNames = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
   for (const o of activeOrders) {
+    if (!orderMatchesBrand(o, brandScope)) continue;
     const dt = new Date(o.createdAt);
     const key = Number.isNaN(dt.getTime())
       ? '2026-12'
       : `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
     const label = Number.isNaN(dt.getTime())
-      ? 'Déc. 26'
+      ? 'déc. 26'
       : `${monthNames[dt.getMonth()]} ${String(dt.getFullYear()).slice(-2)}`;
 
     if (!monthMap.has(key)) {
-      monthMap.set(key, { monthKey: key, label, essence: 0, hair: 0, sandale: 0, total: 0 });
+      monthMap.set(key, {
+        monthKey: key,
+        label,
+        essence: 0,
+        hair: 0,
+        sandale: 0,
+        total: 0,
+        orders: 0,
+        aov: 0,
+        multiBrandCount: 0,
+      });
     }
     const point = monthMap.get(key)!;
+    point.orders += 1;
+    if (o.breakdown.length >= 2) {
+      point.multiBrandCount += 1;
+    }
     for (const b of o.breakdown) {
       if (brandScope === 'all' || brandScope === b.brand) {
         point[b.brand] += b.net;
@@ -260,9 +302,94 @@ export function computeAnalytics(db: StoreDb, brandScope: BrandId | 'all' = 'all
       }
     }
   }
-  const monthlySeries = Array.from(monthMap.values()).sort((a, b) =>
-    a.monthKey.localeCompare(b.monthKey)
+  const monthlySeries = Array.from(monthMap.values())
+    .sort((a, b) => a.monthKey.localeCompare(b.monthKey))
+    .map((pt) => ({
+      ...pt,
+      aov: pt.orders > 0 ? Math.round(pt.total / pt.orders) : 0,
+    }));
+
+  const prevMonth = monthlySeries.length >= 2 ? monthlySeries[monthlySeries.length - 2] : null;
+  const lastMonth = monthlySeries.length >= 2 ? monthlySeries[monthlySeries.length - 1] : null;
+  const revenueGrowthPct =
+    prevMonth && lastMonth && prevMonth.total > 0
+      ? Math.round(((lastMonth.total - prevMonth.total) / prevMonth.total) * 100)
+      : 0;
+  const aovGrowthPct =
+    prevMonth && lastMonth && prevMonth.aov > 0
+      ? Math.round(((lastMonth.aov - prevMonth.aov) / prevMonth.aov) * 100)
+      : 0;
+
+  // SAV resolution rate & 2FA coverage
+  const scopedSav = db.savTickets.filter(
+    (t) => brandScope === 'all' || !t.brand || t.brand === brandScope
   );
+  const resolvedSav = scopedSav.filter(
+    (t) => t.status === 'Résolu' || t.status === 'Remboursé' || t.status === 'Échangé'
+  );
+  const savResolutionRate =
+    scopedSav.length > 0 ? Math.round((resolvedSav.length / scopedSav.length) * 100) : 100;
+
+  const activeStaff = db.staffUsers.filter((u) => u.active);
+  const twoFactorStaff = activeStaff.filter((u) => u.twoFactorEnabled);
+  const twoFactorRate =
+    activeStaff.length > 0 ? Math.round((twoFactorStaff.length / activeStaff.length) * 100) : 100;
+
+  // Order status pipeline mix (includes status 5 for full pipeline visibility)
+  const STATUS_META: Array<{ status: OrderStatus; label: string; color: string }> = [
+    { status: 1, label: 'Payée', color: '#B08D57' },
+    { status: 2, label: 'En préparation', color: '#8A5A2B' },
+    { status: 3, label: 'Expédiée', color: '#7A3E5C' },
+    { status: 4, label: 'Livrée', color: '#2F6B5E' },
+    { status: 5, label: 'Remboursée', color: '#B84A39' },
+  ];
+  const allScopedOrders = db.orders.filter((o) => orderMatchesBrand(o, brandScope));
+  const totalAllScopedOrders = allScopedOrders.length;
+  const orderStatusMix: OrderStatusStat[] = STATUS_META.map((meta) => {
+    const matching = allScopedOrders.filter((o) => o.status === meta.status);
+    const rev = matching.reduce((sum, o) => {
+      if (brandScope === 'all') return sum + o.total;
+      return sum + (o.breakdown.find((b) => b.brand === brandScope)?.net ?? 0);
+    }, 0);
+    return {
+      status: meta.status,
+      label: meta.label,
+      count: matching.length,
+      revenue: rev,
+      pct: totalAllScopedOrders > 0 ? Math.round((matching.length / totalAllScopedOrders) * 100) : 0,
+      color: meta.color,
+    };
+  });
+
+  // Customer CRM segments mix (revenue summed from matching active orders by customer email)
+  const spentByEmail = new Map<string, number>();
+  for (const o of scopedOrders) {
+    const emailKey = o.email.trim().toLowerCase();
+    const orderRev =
+      brandScope === 'all'
+        ? o.total
+        : o.breakdown.find((b) => b.brand === brandScope)?.net ?? 0;
+    spentByEmail.set(emailKey, (spentByEmail.get(emailKey) ?? 0) + orderRev);
+  }
+
+  const SEGMENT_COLORS = ['#1B1613', '#B08D57', '#7A3E5C', '#2F6B5E', '#8A5A2B', '#6B5E54'];
+  const segMap = new Map<string, { count: number; revenue: number }>();
+  for (const c of db.customers) {
+    const seg = c.segment || 'Standard';
+    const prev = segMap.get(seg) ?? { count: 0, revenue: 0 };
+    const custRev = spentByEmail.get(c.email.trim().toLowerCase()) ?? 0;
+    segMap.set(seg, { count: prev.count + 1, revenue: prev.revenue + custRev });
+  }
+  const totalCustomersCount = db.customers.length;
+  const segmentMix: CustomerSegmentStat[] = Array.from(segMap.entries())
+    .sort((a, b) => b[1].count - a[1].count || b[1].revenue - a[1].revenue)
+    .map(([segment, data], idx) => ({
+      segment,
+      count: data.count,
+      revenue: data.revenue,
+      pct: totalCustomersCount > 0 ? Math.round((data.count / totalCustomersCount) * 100) : 0,
+      color: SEGMENT_COLORS[idx % SEGMENT_COLORS.length],
+    }));
 
   // Payment mix
   const payMap = new Map<string, { count: number; revenue: number }>();
@@ -323,7 +450,13 @@ export function computeAnalytics(db: StoreDb, brandScope: BrandId | 'all' = 'all
     outOfStockCount,
     pendingAlertsCount,
     ordersToPrepareCount,
+    revenueGrowthPct,
+    aovGrowthPct,
+    savResolutionRate,
+    twoFactorRate,
     monthlySeries,
+    orderStatusMix,
+    segmentMix,
     paymentMix,
     topProducts,
   };

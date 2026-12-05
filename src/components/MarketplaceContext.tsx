@@ -670,7 +670,11 @@ function SiteShell({
         <Link href="/panier" className={pathname === '/panier' ? 'active' : ''}>
           <span style={{ position: 'relative', display: 'inline-flex' }}>
             <ShoppingBag size={19} />
-            {cartCount > 0 && <em className="ux-tabbar-badge">{cartCount}</em>}
+            {cartCount > 0 && (
+              <span key={cartCount} className="ux-tabbar-badge" aria-hidden="true">
+                {cartCount > 99 ? '99+' : cartCount}
+              </span>
+            )}
           </span>
           <span>Panier</span>
         </Link>

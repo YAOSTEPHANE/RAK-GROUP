@@ -519,11 +519,17 @@ export function AdminShell({ initialDb }: { initialDb: StoreDb }) {
                 type="button"
                 className="bo-icon-btn"
                 onClick={() => setNotifOpen((v) => !v)}
-                aria-label="Alertes opérationnelles"
+                aria-label={
+                  notifications.length > 0
+                    ? `Alertes opérationnelles (${notifications.length})`
+                    : 'Alertes opérationnelles'
+                }
               >
                 <Bell size={17} />
                 {notifications.length > 0 && (
-                  <span className="bo-notif-dot">{notifications.length}</span>
+                  <span key={notifications.length} className="bo-notif-dot is-active" aria-hidden="true">
+                    {notifications.length > 99 ? '99+' : notifications.length}
+                  </span>
                 )}
               </button>
               {notifOpen && (

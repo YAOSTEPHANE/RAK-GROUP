@@ -80,6 +80,12 @@ describe('Rak Group Back-Office RBAC, Promotions, Analytics & CSV', () => {
     expect(groupStats.multiBrandRate).toBeGreaterThanOrEqual(20);
     expect(groupStats.stockValue).toBeGreaterThan(0);
     expect(groupStats.monthlySeries.length).toBeGreaterThanOrEqual(3);
+    expect(groupStats.monthlySeries.every((pt) => pt.orders > 0 && pt.aov > 0)).toBe(true);
+    expect(groupStats.orderStatusMix).toHaveLength(5);
+    expect(groupStats.segmentMix.length).toBeGreaterThanOrEqual(2);
+    expect(groupStats.savResolutionRate).toBeGreaterThanOrEqual(0);
+    expect(groupStats.twoFactorRate).toBeGreaterThanOrEqual(0);
+    expect(Number.isFinite(groupStats.revenueGrowthPct)).toBe(true);
 
     const essenceStats = computeAnalytics(INITIAL_DB, 'essence');
     expect(essenceStats.totalRevenue).toBe(groupStats.brandNet.essence);

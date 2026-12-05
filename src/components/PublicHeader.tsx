@@ -46,6 +46,10 @@ const FEATURED_BY_BRAND: Record<BrandId, string[]> = {
 
 const TRENDING_QUERIES = ['Ambre Sacré', 'Body Wave', 'Soirée Dorée', 'Coffret', 'Pack Découverte'];
 
+function formatBadgeCount(n: number): string {
+  return n > 99 ? '99+' : String(n);
+}
+
 function normalize(str: string): string {
   return str
     .normalize('NFD')
@@ -312,9 +316,22 @@ export function PublicHeader({
               <span className="ux-user-dot" title="Compte connecté" />
             </Link>
 
-            <Link href="/compte?tab=favs" className="ux-icon-btn" aria-label="Mes favoris">
+            <Link
+              href="/compte?tab=favs"
+              className="ux-icon-btn"
+              aria-label={favs.length > 0 ? `Mes favoris (${favs.length})` : 'Mes favoris'}
+              title="Mes favoris"
+            >
               <Heart size={20} />
-              {favs.length > 0 && <span className="ux-badge ux-badge-soft">{favs.length}</span>}
+              {favs.length > 0 && (
+                <span
+                  key={favs.length}
+                  className="ux-float-badge ux-float-badge-accent"
+                  aria-hidden="true"
+                >
+                  {formatBadgeCount(favs.length)}
+                </span>
+              )}
             </Link>
 
             <button
@@ -324,11 +341,17 @@ export function PublicHeader({
                 setActiveMega(null);
                 openCartDrawer();
               }}
-              aria-label="Ouvrir mon panier"
+              aria-label={`Ouvrir mon panier (${totals.count} article${totals.count > 1 ? 's' : ''})`}
+              title="Mon panier"
             >
               <ShoppingBag size={19} />
-              <span className="ux-cart-text">Panier</span>
-              <span className="ux-badge">{totals.count}</span>
+              <span
+                key={totals.count}
+                className={`ux-float-badge ux-float-badge-cart${totals.count > 0 ? ' is-active' : ' is-empty'}`}
+                aria-hidden="true"
+              >
+                {formatBadgeCount(totals.count)}
+              </span>
             </button>
           </div>
         </div>
