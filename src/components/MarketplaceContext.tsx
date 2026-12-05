@@ -1,0 +1,417 @@
+'use client';
+
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import Link from 'next/link';
+import { X, Ruler } from 'lucide-react';
+import { SIZE_TABLE, recommendShoeSize } from '@/lib/pricing';
+import type { CartItem, Product } from '@/lib/types';
+import { PublicHeader } from './PublicHeader';
+
+interface ToastState {
+  message: string;
+  showCartLink?: boolean;
+}
+
+interface MarketplaceContextValue {
+  cart: CartItem[];
+  favs: string[];
+  addToCart: (item: CartItem, silent?: boolean) => void;
+  updateQty: (key: string, delta: number) => void;
+  removeFromCart: (key: string) => void;
+  clearCart: () => void;
+  toggleFav: (productId: string) => void;
+  notify: (message: string, showCartLink?: boolean) => void;
+  openSizeGuide: () => void;
+  openAdviceModal: (productName?: string) => void;
+}
+
+const MarketplaceContext = createContext<MarketplaceContextValue | null>(null);
+
+export function useMarketplace() {
+  const ctx = useContext(MarketplaceContext);
+  if (!ctx) throw new Error('useMarketplace must be used inside MarketplaceProvider');
+  return ctx;
+}
+
+export function MarketplaceProvider({
+  children,
+  products = [],
+}: {
+  children: React.ReactNode;
+  products?: Product[];
+}) {
+  const [cart, setCart] = useState<CartItem[]>([]);
+  const [favs, setFavs] = useState<string[]>(['e2', 's5']);
+  const [hydrated, setHydrated] = useState(false);
+  const [toast, setToast] = useState<ToastState | null>(null);
+  const [modal, setModal] = useState<'size' | { advice: string } | null>(null);
+  const [footCm, setFootCm] = useState('');
+  const [adviceForm, setAdviceForm] = useState({
+    firstName: 'Mireille',
+    occasion: 'Mariage',
+    texture: 'Body wave',
+    channel: 'WhatsApp',
+    message: '',
+  });
+  const [adviceSubmitting, setAdviceSubmitting] = useState(false);
+
+  useEffect(() => {
+    try {
+      const savedCart = localStorage.getItem('rak_next_cart');
+      const savedFavs = localStorage.getItem('rak_next_favs');
+      if (savedCart) setCart(JSON.parse(savedCart));
+      if (savedFavs) setFavs(JSON.parse(savedFavs));
+    } catch {
+      // ignore storage errors
+    }
+    setHydrated(true);
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    localStorage.setItem('rak_next_cart', JSON.stringify(cart));
+  }, [cart, hydrated]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    localStorage.setItem('rak_next_favs', JSON.stringify(favs));
+  }, [favs, hydrated]);
+
+  const notify = useCallback((message: string, showCartLink = false) => {
+    setToast({ message, showCartLink });
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 3400);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  const addToCart = useCallback(
+    (item: CartItem, silent = false) => {
+      setCart((prev) => {
+        const idx = prev.findIndex((x) => x.key === item.key);
+        if (idx >= 0) {
+          const copy = [...prev];
+          copy[idx] = { ...copy[idx], qty: copy[idx].qty + item.qty };
+          return copy;
+        }
+        return [...prev, item];
+      });
+      if (!silent) notify(`${item.label} ajouté au panier`, true);
+    },
+    [notify]
+  );
+
+  const updateQty = useCallback((key: string, delta: number) => {
+    setCart((prev) =>
+      prev
+        .map((x) => (x.key === key ? { ...x, qty: x.qty + delta } : x))
+        .filter((x) => x.qty > 0)
+    );
+  }, []);
+
+  const removeFromCart = useCallback(
+    (key: string) => {
+      setCart((prev) => prev.filter((x) => x.key !== key));
+      notify('Article retiré du panier');
+    },
+    [notify]
+  );
+
+  const clearCart = useCallback(() => setCart([]), []);
+
+  const toggleFav = useCallback(
+    (productId: string) => {
+      setFavs((prev) => {
+        const exists = prev.includes(productId);
+        notify(exists ? 'Retiré de vos favoris' : 'Ajouté à vos favoris ♡');
+        return exists ? prev.filter((id) => id !== productId) : [...prev, productId];
+      });
+    },
+    [notify]
+  );
+
+  const cmVal = parseFloat(footCm.replace(',', '.'));
+  const recommended = recommendShoeSize(cmVal);
+
+  async function submitAdvice(e: React.FormEvent) {
+    e.preventDefault();
+    setAdviceSubmitting(true);
+    try {
+      const res = await fetch('/api/advice', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          productName: typeof modal === 'object' && modal ? modal.advice : 'Rak Hair',
+          ...adviceForm,
+        }),
+      });
+      if (res.ok) {
+        setModal(null);
+        notify('Demande envoyée ✦ Une experte Rak Hair vous répond sous 24 h.');
+      }
+    } finally {
+      setAdviceSubmitting(false);
+    }
+  }
+
+  return (
+    <MarketplaceContext.Provider
+      value={{
+        cart,
+        favs,
+        addToCart,
+        updateQty,
+        removeFromCart,
+        clearCart,
+        toggleFav,
+        notify,
+        openSizeGuide: () => setModal('size'),
+        openAdviceModal: (productName = 'Rak Hair') => setModal({ advice: productName }),
+      }}
+    >
+      <SiteShell products={products}>{children}</SiteShell>
+
+      {modal === 'size' && (
+        <div className="modal" onClick={() => setModal(null)}>
+          <div className="modal-box" onClick={(e) => e.stopPropagation()}>
+            <button className="modal-close" onClick={() => setModal(null)} aria-label="Fermer">
+              <X size={18} />
+            </button>
+            <div className="eyebrow" style={{ color: 'var(--sandale)' }}>
+              Mo Sandale
+            </div>
+            <h2>Guide des pointures</h2>
+            <p className="muted">
+              Posez votre pied sur une feuille, contre un mur. Mesurez la longueur en centimètres.
+            </p>
+            <div className="calc">
+              <Ruler size={20} color="#2F6B5E" />
+              <span style={{ fontSize: 14 }}>Longueur du pied :</span>
+              <input
+                type="number"
+                step="0.1"
+                min="20"
+                max="30"
+                placeholder="ex. 24,5"
+                value={footCm}
+                onChange={(e) => setFootCm(e.target.value)}
+              />
+              <span>cm</span>
+            </div>
+            {footCm && (
+              <p style={{ marginTop: 10, fontSize: 14 }}>
+                {recommended
+                  ? `✓ Pointure recommandée : ${recommended.eu} EU (UK ${recommended.uk} · US ${recommended.us}).`
+                  : 'Pointure supérieure au 43 : contactez-nous pour un conseil personnalisé.'}
+              </p>
+            )}
+            <table className="sizes">
+              <thead>
+                <tr>
+                  <th>EU</th>
+                  <th>Pied (cm)</th>
+                  <th>UK</th>
+                  <th>US</th>
+                </tr>
+              </thead>
+              <tbody>
+                {SIZE_TABLE.map((row) => (
+                  <tr key={row.eu} className={recommended?.eu === row.eu ? 'hl' : ''}>
+                    <td>{row.eu}</td>
+                    <td>{row.cm.toString().replace('.', ',')}</td>
+                    <td>{row.uk}</td>
+                    <td>{row.us}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="hint">Échange de pointure gratuit sous 30 jours.</p>
+          </div>
+        </div>
+      )}
+
+      {typeof modal === 'object' && modal !== null && (
+        <div className="modal" onClick={() => setModal(null)}>
+          <div className="modal-box" onClick={(e) => e.stopPropagation()}>
+            <button className="modal-close" onClick={() => setModal(null)} aria-label="Fermer">
+              <X size={18} />
+            </button>
+            <div className="eyebrow" style={{ color: 'var(--hair)' }}>
+              Rak Hair · Conseil gratuit
+            </div>
+            <h2>Conseil personnalisé</h2>
+            <p className="muted">
+              Une experte vous répond sous 24 h ouvrées pour choisir longueur, densité et texture
+              {modal.advice ? ` (${modal.advice})` : ''}.
+            </p>
+            <form onSubmit={submitAdvice} style={{ marginTop: 18 }}>
+              <div className="fields">
+                <div className="field">
+                  <label>Prénom</label>
+                  <input
+                    required
+                    value={adviceForm.firstName}
+                    onChange={(e) => setAdviceForm({ ...adviceForm, firstName: e.target.value })}
+                  />
+                </div>
+                <div className="field">
+                  <label>Occasion</label>
+                  <select
+                    value={adviceForm.occasion}
+                    onChange={(e) => setAdviceForm({ ...adviceForm, occasion: e.target.value })}
+                  >
+                    <option>Mariage</option>
+                    <option>Soirée / cérémonie</option>
+                    <option>Quotidien</option>
+                    <option>Vacances</option>
+                  </select>
+                </div>
+                <div className="field">
+                  <label>Texture souhaitée</label>
+                  <select
+                    value={adviceForm.texture}
+                    onChange={(e) => setAdviceForm({ ...adviceForm, texture: e.target.value })}
+                  >
+                    <option>Body wave</option>
+                    <option>Lisse</option>
+                    <option>Deep wave</option>
+                    <option>Kinky curly</option>
+                    <option>Je ne sais pas</option>
+                  </select>
+                </div>
+                <div className="field">
+                  <label>Canal préféré</label>
+                  <select
+                    value={adviceForm.channel}
+                    onChange={(e) => setAdviceForm({ ...adviceForm, channel: e.target.value })}
+                  >
+                    <option>WhatsApp</option>
+                    <option>Visio (15 min)</option>
+                    <option>E-mail</option>
+                  </select>
+                </div>
+                <div className="field full">
+                  <label>Votre message</label>
+                  <textarea
+                    rows={3}
+                    placeholder="Tour de tête, habitudes de coiffure, date de l'événement…"
+                    value={adviceForm.message}
+                    onChange={(e) => setAdviceForm({ ...adviceForm, message: e.target.value })}
+                  />
+                </div>
+              </div>
+              <button
+                type="submit"
+                disabled={adviceSubmitting}
+                className="btn btn-dark btn-block"
+                style={{ marginTop: 16 }}
+              >
+                {adviceSubmitting ? 'Envoi…' : 'Envoyer ma demande'}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {toast && (
+        <div className="toast" role="status">
+          <span>{toast.message}</span>
+          {toast.showCartLink && <Link href="/panier">Voir le panier</Link>}
+        </div>
+      )}
+    </MarketplaceContext.Provider>
+  );
+}
+
+function SiteShell({
+  children,
+  products,
+}: {
+  children: React.ReactNode;
+  products: Product[];
+}) {
+  const { openSizeGuide, openAdviceModal, notify } = useMarketplace();
+  const [newsletterEmail, setNewsletterEmail] = useState('');
+
+  return (
+    <>
+      <PublicHeader products={products} />
+
+      <main>{children}</main>
+
+      <footer>
+        <div className="container">
+          <div className="foot-grid">
+            <div>
+              <Link href="/" className="logo">
+                <b>RAK</b>
+                <span>Group</span>
+              </Link>
+              <p>
+                Une seule maison, trois univers : se parfumer, se coiffer, se chausser. Des produits
+                choisis avec soin, des informations claires et un service attentif.
+              </p>
+            </div>
+            <div>
+              <h5>Nos marques</h5>
+              <Link href="/marques/essence">Rak&apos;Essence</Link>
+              <Link href="/marques/hair">Rak Hair</Link>
+              <Link href="/marques/sandale">Mo Sandale</Link>
+              <Link href="/look">Composer mon look</Link>
+            </div>
+            <div>
+              <h5>Aide &amp; SAV</h5>
+              <Link href="/compte?tab=returns">Retours &amp; échanges</Link>
+              <button onClick={openSizeGuide} style={{ display: 'block', padding: '4px 0', opacity: 0.75, fontSize: 14 }}>
+                Guide des pointures
+              </button>
+              <button onClick={() => openAdviceModal()} style={{ display: 'block', padding: '4px 0', opacity: 0.75, fontSize: 14 }}>
+                Conseil capillaire
+              </button>
+              <Link href="/compte">Suivre ma commande</Link>
+              <Link href="/admin">Administration (Back-office)</Link>
+            </div>
+            <div>
+              <h5>Newsletter</h5>
+              <span style={{ fontSize: 13.5, opacity: 0.75 }}>
+                Nouveautés, séries limitées et conseils, une fois par semaine.
+              </span>
+              <form
+                className="newsletter"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  setNewsletterEmail('');
+                  notify('Merci ! Vous êtes inscrite à la newsletter.');
+                }}
+              >
+                <input
+                  type="email"
+                  required
+                  value={newsletterEmail}
+                  onChange={(e) => setNewsletterEmail(e.target.value)}
+                  placeholder="Votre e-mail"
+                />
+                <button className="btn btn-gold" type="submit">
+                  S&apos;inscrire
+                </button>
+              </form>
+            </div>
+          </div>
+          <div className="foot-bottom">
+            <span>© 2026 Rak Group · Mentions légales · CGV · Confidentialité · Cookies</span>
+            <div className="paylogos">
+              <span>VISA</span>
+              <span>MASTERCARD</span>
+              <span>PAYPAL</span>
+              <span>APPLE PAY</span>
+              <span>MOBILE MONEY</span>
+              <span>3× SANS FRAIS</span>
+            </div>
+          </div>
+        </div>
+      </footer>
+    </>
+  );
+}
