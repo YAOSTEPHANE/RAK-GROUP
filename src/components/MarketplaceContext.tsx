@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
@@ -207,6 +207,15 @@ export function MarketplaceProvider({
     [notify]
   );
 
+  const openCartDrawer = useCallback(() => setCartOpen(true), []);
+  const closeCartDrawer = useCallback(() => setCartOpen(false), []);
+  const openQuickView = useCallback((product: Product) => setQuickViewProduct(product), []);
+  const openSizeGuide = useCallback(() => setModal('size'), []);
+  const openAdviceModal = useCallback(
+    (productName = 'Rak Hair') => setModal({ advice: productName }),
+    []
+  );
+
   const cmVal = parseFloat(footCm.replace(',', '.'));
   const recommended = recommendShoeSize(cmVal);
 
@@ -231,29 +240,51 @@ export function MarketplaceProvider({
     }
   }
 
+  const contextValue = useMemo<MarketplaceContextValue>(
+    () => ({
+      cart,
+      savedForLater,
+      favs,
+      cartOpen,
+      openCartDrawer,
+      closeCartDrawer,
+      openQuickView,
+      addToCart,
+      updateQty,
+      removeFromCart,
+      saveForLater,
+      moveSavedToCart,
+      removeSaved,
+      clearCart,
+      toggleFav,
+      notify,
+      openSizeGuide,
+      openAdviceModal,
+    }),
+    [
+      cart,
+      savedForLater,
+      favs,
+      cartOpen,
+      openCartDrawer,
+      closeCartDrawer,
+      openQuickView,
+      addToCart,
+      updateQty,
+      removeFromCart,
+      saveForLater,
+      moveSavedToCart,
+      removeSaved,
+      clearCart,
+      toggleFav,
+      notify,
+      openSizeGuide,
+      openAdviceModal,
+    ]
+  );
+
   return (
-    <MarketplaceContext.Provider
-      value={{
-        cart,
-        savedForLater,
-        favs,
-        cartOpen,
-        openCartDrawer: () => setCartOpen(true),
-        closeCartDrawer: () => setCartOpen(false),
-        openQuickView: (product) => setQuickViewProduct(product),
-        addToCart,
-        updateQty,
-        removeFromCart,
-        saveForLater,
-        moveSavedToCart,
-        removeSaved,
-        clearCart,
-        toggleFav,
-        notify,
-        openSizeGuide: () => setModal('size'),
-        openAdviceModal: (productName = 'Rak Hair') => setModal({ advice: productName }),
-      }}
-    >
+    <MarketplaceContext.Provider value={contextValue}>
       <SiteShell products={products} announcementBar={announcementBar}>{children}</SiteShell>
 
       {quickViewProduct && (

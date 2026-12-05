@@ -79,6 +79,7 @@ export function PublicHeader({
   } = useMarketplace();
 
   const [scrolled, setScrolled] = useState(false);
+  const [tickerIdx, setTickerIdx] = useState(0);
   const [activeMega, setActiveMega] = useState<MegaKey>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -87,6 +88,8 @@ export function PublicHeader({
 
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const progressRef = useRef<HTMLSpanElement>(null);
+  const prevPathnameRef = useRef(pathname);
 
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
   const totals = useMemo(
@@ -94,17 +97,56 @@ export function PublicHeader({
     [cart, byId]
   );
 
-  // Close overlays on navigation
+  const brandCounts = useMemo(
+    () => ({
+      essence: products.filter((p) => p.brand === 'essence').length,
+      hair: products.filter((p) => p.brand === 'hair').length,
+      sandale: products.filter((p) => p.brand === 'sandale').length,
+    }),
+    [products]
+  );
+
+  const tickerMessages = useMemo(() => {
+    const base = [
+      'Livraison offerte dès 40 000 FCFA · −10 % sur votre look complet (3 univers)',
+      'Paiement unique · Mobile Money, Carte bancaire, PayPal & 3× sans frais',
+      'Échange de pointure Mo Sandale offert · Conseil Rak Hair sous 24 h',
+    ];
+    if (announcementBar && announcementBar.trim()) {
+      return [announcementBar.trim(), ...base.slice(1)];
+    }
+    return base;
+  }, [announcementBar]);
+
   useEffect(() => {
-    setActiveMega(null);
-    setSearchOpen(false);
-    closeCartDrawer();
-    setMobileOpen(false);
+    const id = setInterval(() => {
+      setTickerIdx((i) => (i + 1) % tickerMessages.length);
+    }, 5200);
+    return () => clearInterval(id);
+  }, [tickerMessages.length]);
+
+  // Close overlays only when pathname actually changes
+  useEffect(() => {
+    if (prevPathnameRef.current !== pathname) {
+      prevPathnameRef.current = pathname;
+      setActiveMega(null);
+      setSearchOpen(false);
+      closeCartDrawer();
+      setMobileOpen(false);
+    }
   }, [pathname, closeCartDrawer]);
 
-  // Scroll glassmorphism state
+  // Scroll glassmorphism state + zero-rerender scroll progress bar
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 18);
+    const onScroll = () => {
+      setScrolled(window.scrollY > 18);
+      const doc = document.documentElement;
+      const maxScroll = doc.scrollHeight - window.innerHeight;
+      const pct = maxScroll > 0 ? Math.min(1, Math.max(0, window.scrollY / maxScroll)) : 0;
+      if (progressRef.current) {
+        progressRef.current.style.transform = `scaleX(${pct})`;
+      }
+    };
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
@@ -179,26 +221,22 @@ export function PublicHeader({
 
   return (
     <>
-      {/* Tier 1 : Editorial announcement bar */}
+      {/* Tier 1 : Editorial announcement bar with animated ticker */}
       <div className="ux-topbar">
         <div className="container ux-topbar-inner">
           <span className="ux-topbar-left">
             <Sparkles size={13} color="#C9A56A" />
-            <span>
-              {announcementBar || (
-                <>
-                  Livraison offerte dès <b>40 000 FCFA</b> · <b>−10 %</b> sur votre look complet (3 univers)
-                </>
-              )}
+            <span key={tickerIdx} className="ux-ticker-msg">
+              {tickerMessages[tickerIdx]}
             </span>
           </span>
           <div className="ux-topbar-links">
             <button type="button" onClick={openSizeGuide}>
-              Guide des pointures
+              <Ruler size={12} /> Guide pointures
             </button>
             <span aria-hidden="true">·</span>
             <button type="button" onClick={() => openAdviceModal()}>
-              Conseil Rak Hair
+              <MessageCircle size={12} /> Conseil Rak Hair
             </button>
             <span aria-hidden="true">·</span>
             <Link href="/aide">Aide &amp; SAV</Link>
@@ -213,27 +251,34 @@ export function PublicHeader({
         className={`ux-header ${scrolled ? 'is-scrolled' : ''} ${activeMega ? 'mega-open' : ''}`}
         onMouseLeave={scheduleCloseMega}
       >
+        <div className="ux-scroll-progress" aria-hidden="true">
+          <span ref={progressRef} className="ux-scroll-progress-bar" />
+        </div>
         <div className="container ux-header-inner">
-          <button
-            type="button"
-            className="ux-burger"
-            aria-label="Ouvrir le menu"
-            aria-expanded={mobileOpen}
-            onClick={() => setMobileOpen(true)}
-          >
-            <Menu size={21} />
-          </button>
+          {/* Zone 1 : Identité */}
+          <div className="ux-header-left">
+            <button
+              type="button"
+              className="ux-burger"
+              aria-label="Ouvrir le menu"
+              aria-expanded={mobileOpen}
+              onClick={() => setMobileOpen(true)}
+            >
+              <Menu size={21} />
+            </button>
 
-          <Link href="/" className="ux-logo" onClick={() => setActiveMega(null)}>
-            <span className="ux-logo-mark">
-              <Crown size={13} />
-            </span>
-            <div>
-              <b>RAK GROUP</b>
-              <span>De la tête aux pieds</span>
-            </div>
-          </Link>
+            <Link href="/" className="ux-logo" onClick={() => setActiveMega(null)}>
+              <span className="ux-logo-mark">
+                <Crown size={13} />
+              </span>
+              <div>
+                <b>RAK GROUP</b>
+                <span>De la tête aux pieds</span>
+              </div>
+            </Link>
+          </div>
 
+          {/* Zone 2 : Navigation ordonnée */}
           <nav className="ux-nav" aria-label="Menu principal">
             {BRAND_ORDER.map((b) => {
               const brand = BRANDS[b];
@@ -254,21 +299,24 @@ export function PublicHeader({
                   >
                     <i className="ux-dot" style={{ background: brand.color }} />
                     <span>{brand.name}</span>
-                    <ChevronDown size={14} className="ux-chev" />
+                    <ChevronDown size={13} className="ux-chev" />
                   </Link>
                 </div>
               );
             })}
 
+            <span className="ux-nav-sep" aria-hidden="true" />
+
             <div className="ux-nav-item" onMouseEnter={() => openMega('look')}>
               <Link
                 href="/look"
                 className={`ux-nav-pill ${pathname === '/look' ? 'is-active' : ''}`}
+                aria-label="Composer mon look (−10 %)"
                 aria-expanded={activeMega === 'look'}
                 onFocus={() => openMega('look')}
               >
-                <Sparkles size={14} />
-                <span>Composer mon look</span>
+                <Sparkles size={13} />
+                <span>Look</span>
                 <em className="ux-promo-tag">−10 %</em>
               </Link>
             </div>
@@ -290,12 +338,12 @@ export function PublicHeader({
                 onClick={() => setActiveMega(activeMega === 'maison' ? null : 'maison')}
               >
                 <span>La Maison</span>
-                <ChevronDown size={14} className="ux-chev" />
+                <ChevronDown size={13} className="ux-chev" />
               </button>
             </div>
           </nav>
 
-          {/* Right Utility Cluster */}
+          {/* Zone 3 : Outils & Panier (ordre logique : Recherche -> Favoris -> Compte -> Panier) */}
           <div className="ux-actions">
             <button
               type="button"
@@ -305,16 +353,12 @@ export function PublicHeader({
                 setSearchOpen(true);
               }}
               aria-label="Rechercher un produit"
+              title="Rechercher (⌘K)"
             >
               <Search size={16} />
               <span className="ux-search-label">Rechercher…</span>
               <kbd>⌘K</kbd>
             </button>
-
-            <Link href="/compte" className="ux-icon-btn" aria-label="Mon compte unique">
-              <User size={20} />
-              <span className="ux-user-dot" title="Compte connecté" />
-            </Link>
 
             <Link
               href="/compte?tab=favs"
@@ -322,7 +366,7 @@ export function PublicHeader({
               aria-label={favs.length > 0 ? `Mes favoris (${favs.length})` : 'Mes favoris'}
               title="Mes favoris"
             >
-              <Heart size={20} />
+              <Heart size={19} />
               {favs.length > 0 && (
                 <span
                   key={favs.length}
@@ -332,6 +376,16 @@ export function PublicHeader({
                   {formatBadgeCount(favs.length)}
                 </span>
               )}
+            </Link>
+
+            <Link
+              href="/compte"
+              className="ux-icon-btn"
+              aria-label="Mon compte unique"
+              title="Mon compte"
+            >
+              <User size={19} />
+              <span className="ux-user-dot" title="Compte connecté" />
             </Link>
 
             <button
@@ -404,6 +458,9 @@ export function PublicHeader({
                     <div className="ux-preset-grid">
                       {(Object.keys(LOOK_PRESETS) as Array<keyof typeof LOOK_PRESETS>).map((key) => {
                         const preset = LOOK_PRESETS[key];
+                        const pHair = byId.get(preset.hair);
+                        const pEssence = byId.get(preset.essence);
+                        const pSandale = byId.get(preset.sandale);
                         return (
                           <Link
                             key={key}
@@ -411,10 +468,22 @@ export function PublicHeader({
                             className="ux-preset-card"
                             onClick={() => setActiveMega(null)}
                           >
-                            <b>{preset.name}</b>
-                            <span>
-                              {byId.get(preset.hair)?.name} · {byId.get(preset.essence)?.name}
-                            </span>
+                            <div className="ux-preset-info">
+                              <b>{preset.name}</b>
+                              <span>
+                                {pHair?.name} · {pEssence?.name}
+                              </span>
+                            </div>
+                            <div className="ux-preset-thumbs" aria-hidden="true">
+                              {[pHair, pEssence, pSandale].map(
+                                (prod, idx) =>
+                                  prod && (
+                                    <span key={`${prod.id}-${idx}`} className="ux-preset-thumb">
+                                      <ProductArt product={prod} />
+                                    </span>
+                                  )
+                              )}
+                            </div>
                             <ChevronRight size={15} />
                           </Link>
                         );
@@ -477,6 +546,18 @@ export function PublicHeader({
                   </div>
                 </div>
               )}
+
+              <div className="ux-mega-foot">
+                <span>
+                  <Truck size={13} color="#B08D57" /> Livraison 24–72 h (offerte dès 40 000 FCFA)
+                </span>
+                <span>
+                  <ShieldCheck size={13} color="#2F6B5E" /> Paiement unique sécurisé
+                </span>
+                <span>
+                  <Sparkles size={13} color="#7A3E5C" /> Look complet 3 univers : −10 % automatiques
+                </span>
+              </div>
             </div>
           </div>
         )}
@@ -835,6 +916,18 @@ export function PublicHeader({
                 <ArrowRight size={18} />
               </Link>
 
+              {cart.length > 0 && (
+                <div className="ux-mobile-look-progress">
+                  <div className="ux-mobile-look-top">
+                    <span>Avancement look complet</span>
+                    <b>{totals.brands.length} / 3 univers</b>
+                  </div>
+                  <div className="progress" style={{ margin: '6px 0 0' }}>
+                    <i style={{ width: `${(totals.brands.length / 3) * 100}%` }} />
+                  </div>
+                </div>
+              )}
+
               {BRAND_ORDER.map((b) => {
                 const brand = BRANDS[b];
                 const open = mobileBrand === b;
@@ -846,14 +939,25 @@ export function PublicHeader({
                       onClick={() => setMobileBrand(open ? null : b)}
                     >
                       <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                        <i className="ux-dot" style={{ background: brand.color }} />
-                        <b>{brand.name}</b>
-                        <small className="muted">· {brand.verb}</small>
+                        <img
+                          src={`/images/brands/${b}.png`}
+                          alt=""
+                          className="ux-mobile-brand-thumb"
+                        />
+                        <span style={{ textAlign: 'left' }}>
+                          <b style={{ display: 'block', lineHeight: 1.15 }}>{brand.name}</b>
+                          <small className="muted" style={{ fontSize: 11.5 }}>
+                            {brand.verb}
+                          </small>
+                        </span>
                       </span>
-                      <ChevronDown
-                        size={16}
-                        style={{ transform: open ? 'rotate(180deg)' : 'none', transition: '0.2s' }}
-                      />
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                        <span className="ux-mobile-count">{brandCounts[b]}</span>
+                        <ChevronDown
+                          size={16}
+                          style={{ transform: open ? 'rotate(180deg)' : 'none', transition: '0.2s' }}
+                        />
+                      </span>
                     </button>
                     {open && (
                       <div className="ux-mobile-cats">
@@ -875,19 +979,26 @@ export function PublicHeader({
                 );
               })}
 
-              <div className="ux-mobile-utils">
+              <div className="ux-mobile-quick-grid">
                 <Link href="/offres" onClick={() => setMobileOpen(false)}>
-                  <Gift size={16} /> Offres &amp; ventes privées
+                  <Gift size={15} color="#7A3E5C" />
+                  <span>Offres privées</span>
                 </Link>
                 <Link href="/blog" onClick={() => setMobileOpen(false)}>
-                  <Sparkles size={16} /> Le Journal &amp; conseils
+                  <Sparkles size={15} color="#8A5A2B" />
+                  <span>Le Journal</span>
                 </Link>
                 <Link href="/maison" onClick={() => setMobileOpen(false)}>
-                  <Crown size={16} /> La Maison &amp; boutiques
+                  <Crown size={15} color="#B08D57" />
+                  <span>La Maison</span>
                 </Link>
                 <Link href="/aide" onClick={() => setMobileOpen(false)}>
-                  <MessageCircle size={16} /> Centre d&apos;aide &amp; FAQ
+                  <MessageCircle size={15} color="#2F6B5E" />
+                  <span>Aide &amp; SAV</span>
                 </Link>
+              </div>
+
+              <div className="ux-mobile-utils">
                 <Link href="/compte" onClick={() => setMobileOpen(false)}>
                   <User size={16} /> Mon compte &amp; commandes
                 </Link>

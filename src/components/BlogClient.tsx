@@ -70,31 +70,40 @@ export function BlogClient({
         <div className="blog-grid">
           {visiblePosts.map((post) => {
             const b = post.brand === 'all' ? null : BRANDS[post.brand];
+            const coverImg =
+              post.brand === 'all'
+                ? '/images/products/e5.png'
+                : `/images/brands/${post.brand}.png`;
             return (
               <article key={post.id} className="blog-card">
-                <div className="blog-card-top">
+                <div className="blog-card-media">
+                  <img src={coverImg} alt={post.title} />
                   <span
                     className="pill"
                     style={b ? { background: b.soft, color: b.color } : undefined}
                   >
                     {b ? b.name : 'Maison Rak'} · {post.category}
                   </span>
-                  <span className="muted" style={{ fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                    <Calendar size={12} /> {post.publishedAt}
-                  </span>
                 </div>
-                <h3>{post.title}</h3>
-                <p className="muted">{post.excerpt}</p>
-                <div className="blog-card-foot">
-                  <small className="muted">{post.author}</small>
-                  <button
-                    type="button"
-                    className="link"
-                    style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontWeight: 500 }}
-                    onClick={() => setActivePost(post)}
-                  >
-                    Lire l&apos;article <ArrowRight size={14} />
-                  </button>
+                <div className="blog-card-body">
+                  <div className="blog-card-top">
+                    <span className="muted" style={{ fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                      <Calendar size={12} /> {post.publishedAt}
+                    </span>
+                  </div>
+                  <h3>{post.title}</h3>
+                  <p className="muted">{post.excerpt}</p>
+                  <div className="blog-card-foot">
+                    <small className="muted">{post.author}</small>
+                    <button
+                      type="button"
+                      className="link"
+                      style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontWeight: 500 }}
+                      onClick={() => setActivePost(post)}
+                    >
+                      Lire l&apos;article <ArrowRight size={14} />
+                    </button>
+                  </div>
                 </div>
               </article>
             );
@@ -120,6 +129,16 @@ export function BlogClient({
               <X size={18} />
             </button>
 
+            <div className="blog-modal-cover">
+              <img
+                src={
+                  activePost.brand === 'all'
+                    ? '/images/products/e5.png'
+                    : `/images/brands/${activePost.brand}.png`
+                }
+                alt={activePost.title}
+              />
+            </div>
             <div className="eyebrow">
               {activePost.brand === 'all' ? 'Maison Rak Group' : BRANDS[activePost.brand].name} ·{' '}
               {activePost.category}

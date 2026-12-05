@@ -183,45 +183,54 @@ export function OffersClient({
         </div>
 
         <div className="offers-promo-grid">
-          {publicPromos.map((promo) => (
-            <div key={promo.id} className="offers-promo-card">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                <span className="pill" style={{ background: 'var(--cream)' }}>
-                  {promo.scope === 'all' ? 'Tout le groupe' : BRANDS[promo.scope].name}
-                </span>
-                <small className="muted">Jusqu&apos;au {promo.endsAt}</small>
+          {publicPromos.map((promo) => {
+            const promoImg =
+              promo.scope === 'all'
+                ? '/images/products/e5.png'
+                : `/images/brands/${promo.scope}.png`;
+            return (
+              <div key={promo.id} className="offers-promo-card">
+                <div className="offers-promo-media">
+                  <img src={promoImg} alt={promo.name} />
+                  <span className="pill">
+                    {promo.scope === 'all' ? 'Tout le groupe' : BRANDS[promo.scope].name}
+                  </span>
+                </div>
+                <div className="offers-promo-body">
+                  <small className="muted">Jusqu&apos;au {promo.endsAt}</small>
+                  <div className="offers-promo-value">
+                    {promo.type === 'percent' && `−${promo.value} %`}
+                    {promo.type === 'fixed' && `−${formatFcfa(promo.value)}`}
+                    {promo.type === 'free_shipping' && 'Livraison offerte'}
+                  </div>
+                  <b style={{ fontSize: 16 }}>{promo.name}</b>
+                  <p className="muted" style={{ fontSize: 13 }}>
+                    {promo.minOrder > 0 ? `Dès ${formatFcfa(promo.minOrder)} d'achat · ` : ''}
+                    {promo.stackableWithLook ? 'Cumulable Look complet' : 'Hors remise Look complet'}
+                  </p>
+                  <div className="offers-code-row">
+                    <code>{promo.code}</code>
+                    <button
+                      type="button"
+                      className="btn btn-dark"
+                      style={{ padding: '9px 16px', fontSize: 11.5 }}
+                      onClick={() => copyCode(promo.code)}
+                    >
+                      {copiedCode === promo.code ? (
+                        <>
+                          <Check size={14} /> Copié
+                        </>
+                      ) : (
+                        <>
+                          <Copy size={14} /> Copier
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
               </div>
-              <div className="offers-promo-value">
-                {promo.type === 'percent' && `−${promo.value} %`}
-                {promo.type === 'fixed' && `−${formatFcfa(promo.value)}`}
-                {promo.type === 'free_shipping' && 'Livraison offerte'}
-              </div>
-              <b style={{ fontSize: 16 }}>{promo.name}</b>
-              <p className="muted" style={{ fontSize: 13 }}>
-                {promo.minOrder > 0 ? `Dès ${formatFcfa(promo.minOrder)} d'achat · ` : ''}
-                {promo.stackableWithLook ? 'Cumulable Look complet' : 'Hors remise Look complet'}
-              </p>
-              <div className="offers-code-row">
-                <code>{promo.code}</code>
-                <button
-                  type="button"
-                  className="btn btn-dark"
-                  style={{ padding: '9px 16px', fontSize: 11.5 }}
-                  onClick={() => copyCode(promo.code)}
-                >
-                  {copiedCode === promo.code ? (
-                    <>
-                      <Check size={14} /> Copié
-                    </>
-                  ) : (
-                    <>
-                      <Copy size={14} /> Copier
-                    </>
-                  )}
-                </button>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </section>
 

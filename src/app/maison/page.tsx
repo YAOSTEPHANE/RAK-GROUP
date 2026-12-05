@@ -8,18 +8,21 @@ export const dynamic = 'force-dynamic';
 const BOUTIQUES = [
   {
     city: 'Abidjan · Flagship Plateau',
+    image: '/images/brands/essence.png',
     address: 'Avenue Chardy, Immeuble Le Sillage',
     hours: 'Lun–Sam · 9 h 30 – 19 h 30',
     services: 'Click & Collect 2 h · Essai pointures · Conseil capillaire privé',
   },
   {
     city: 'Dakar · Salon Almadies',
+    image: '/images/brands/hair.png',
     address: 'Route des Almadies, Résidence Horizon',
     hours: 'Lun–Sam · 10 h – 20 h',
     services: 'Bar à parfums · Prise de mesures lace & perruques',
   },
   {
     city: 'Paris · Showroom Marais',
+    image: '/images/brands/sandale.png',
     address: '48 Rue de Charonne, 75011 Paris',
     hours: 'Mar–Dim · 11 h – 19 h',
     services: 'Retrait gratuit · Échanges Mo Sandale · Coffrets sur mesure',
@@ -137,20 +140,23 @@ export default function MaisonPage() {
         <div className="maison-boutiques">
           {BOUTIQUES.map((shop) => (
             <div key={shop.city} className="maison-boutique-card">
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--gold)' }}>
-                <MapPin size={16} />
-                <span className="eyebrow" style={{ color: 'var(--ink)' }}>
-                  Boutique officielle
-                </span>
+              <div className="maison-boutique-media">
+                <img src={shop.image} alt={shop.city} />
+                <span className="pill">Boutique officielle</span>
               </div>
-              <h3 style={{ fontSize: 26, margin: '8px 0 6px' }}>{shop.city}</h3>
-              <p style={{ fontSize: 14, color: 'var(--ink2)' }}>{shop.address}</p>
-              <div className="muted" style={{ fontSize: 13, display: 'flex', alignItems: 'center', gap: 6, marginTop: 8 }}>
-                <Clock size={13} /> {shop.hours}
+              <div className="maison-boutique-body">
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--gold)', fontSize: 12, fontWeight: 600 }}>
+                  <MapPin size={14} /> Click &amp; Collect 2 h
+                </div>
+                <h3 style={{ fontSize: 24, margin: '6px 0' }}>{shop.city}</h3>
+                <p style={{ fontSize: 14, color: 'var(--ink2)' }}>{shop.address}</p>
+                <div className="muted" style={{ fontSize: 13, display: 'flex', alignItems: 'center', gap: 6, marginTop: 8 }}>
+                  <Clock size={13} /> {shop.hours}
+                </div>
+                <p className="muted" style={{ fontSize: 12.5, marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--line)' }}>
+                  {shop.services}
+                </p>
               </div>
-              <p className="muted" style={{ fontSize: 12.5, marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--line)' }}>
-                {shop.services}
-              </p>
             </div>
           ))}
         </div>

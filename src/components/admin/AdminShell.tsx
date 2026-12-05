@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   AlertTriangle,
@@ -25,12 +25,8 @@ import {
   X,
 } from 'lucide-react';
 import { BRANDS, BRAND_ORDER } from '@/data/seed';
-import {
-  ROLE_CONFIG,
-  canAccessModule,
-  computeAnalytics,
-  getRoleBrandScope,
-} from '@/lib/admin-helpers';
+import { ROLE_CONFIG, canAccessModule, computeAnalytics, getRoleBrandScope } from '@/lib/admin-helpers';
+import { formatFcfa } from '@/lib/pricing';
 import { useMarketplace } from '@/components/MarketplaceContext';
 import type {
   AdminModuleId,
@@ -127,6 +123,23 @@ export function AdminShell({ initialDb }: { initialDb: StoreDb }) {
   const [globalSearch, setGlobalSearch] = useState('');
   const [notifOpen, setNotifOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      }
+      if (e.key === 'Escape') {
+        setNotifOpen(false);
+        setMobileMenuOpen(false);
+        setGlobalSearch('');
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   const lockedScope = getRoleBrandScope(activeRole);
   const isBrandLocked = lockedScope !== 'all';
@@ -350,6 +363,55 @@ export function AdminShell({ initialDb }: { initialDb: StoreDb }) {
           </button>
         </div>
 
+        {!collapsed && (
+          <div className="bo-side-tools">
+            <button
+              type="button"
+              className="bo-side-search"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                setTimeout(() => searchInputRef.current?.focus(), 60);
+              }}
+            >
+              <Search size={14} />
+              <span>Recherche rapide…</span>
+              <kbd>⌘K</kbd>
+            </button>
+
+            {isBrandLocked ? (
+              <div
+                className="bo-side-locked"
+                style={{ borderColor: `${BRANDS[brandScope as BrandId].color}66` }}
+              >
+                <Lock size={12} color={BRANDS[brandScope as BrandId].color} />
+                <span>Périmètre : {BRANDS[brandScope as BrandId].name}</span>
+              </div>
+            ) : (
+              <div className="bo-side-scope" role="group" aria-label="Filtre rapide univers">
+                <button
+                  type="button"
+                  className={`bo-scope-chip${selectedBrandScope === 'all' ? ' active' : ''}`}
+                  onClick={() => setSelectedBrandScope('all')}
+                >
+                  Groupe
+                </button>
+                {BRAND_ORDER.map((b) => (
+                  <button
+                    key={b}
+                    type="button"
+                    className={`bo-scope-chip${selectedBrandScope === b ? ' active' : ''}`}
+                    onClick={() => setSelectedBrandScope(b)}
+                    title={BRANDS[b].name}
+                  >
+                    <i style={{ background: BRANDS[b].color }} />
+                    {BRANDS[b].name.replace("Rak'Essence", 'Essence').replace('Rak Hair', 'Hair').replace('Mo Sandale', 'Sandale')}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
         <nav className="bo-nav" aria-label="Modules back-office">
           {sections.map((section) => {
             const mods = allowedModules.filter((m) => MODULE_META[m].section === section);
@@ -367,12 +429,21 @@ export function AdminShell({ initialDb }: { initialDb: StoreDb }) {
                       className={`bo-nav-btn ${activeModule === m ? 'active' : ''}`}
                       onClick={() => navigateTo(m)}
                       title={meta.label}
+                      data-tooltip={meta.label}
                     >
-                      {meta.icon}
-                      {!collapsed && <span>{meta.label}</span>}
+                      <span className="bo-nav-ic">
+                        {meta.icon}
+                        {collapsed && badge && badge.count > 0 && (
+                          <span
+                            className={`bo-nav-collapsed-dot${badge.alert ? ' alert' : ''}`}
+                            aria-hidden="true"
+                          />
+                        )}
+                      </span>
+                      {!collapsed && <span className="bo-nav-label">{meta.label}</span>}
                       {!collapsed && badge && badge.count > 0 && (
                         <span className={`bo-nav-badge ${badge.alert ? 'alert' : ''}`}>
-                          {badge.count}
+                          {badge.count > 99 ? '99+' : badge.count}
                         </span>
                       )}
                     </button>
@@ -384,31 +455,50 @@ export function AdminShell({ initialDb }: { initialDb: StoreDb }) {
         </nav>
 
         <div className="bo-side-foot">
+          {!collapsed && (
+            <div className="bo-side-health">
+              <div className="bo-side-health-top">
+                <span className="bo-live-status">
+                  <i className="bo-live-dot" aria-hidden="true" />
+                  Base synchronisée
+                </span>
+                <small>{notifications.length} alerte(s)</small>
+              </div>
+              <div className="bo-side-health-val">{formatFcfa(analytics.totalRevenue)}</div>
+            </div>
+          )}
+
           <div className="bo-user-card" title={`${activeActorName} · ${ROLE_CONFIG[activeRole].label}`}>
-            <div className="bo-user-avatar">
-              {activeActorName
-                .split(' ')
-                .map((n) => n[0])
-                .slice(0, 2)
-                .join('')}
+            <div className="bo-user-avatar-wrap">
+              <div className="bo-user-avatar">
+                {activeActorName
+                  .split(' ')
+                  .map((n) => n[0])
+                  .slice(0, 2)
+                  .join('')}
+              </div>
+              <span className="bo-user-online" aria-hidden="true" />
             </div>
             {!collapsed && (
-              <div style={{ minWidth: 0 }}>
+              <div style={{ minWidth: 0, flex: 1 }}>
                 <b>{activeActorName}</b>
-                <small>{ROLE_CONFIG[activeRole].shortLabel}</small>
+                <small style={{ color: 'var(--gold2)' }}>
+                  {ROLE_CONFIG[activeRole].shortLabel}
+                </small>
               </div>
             )}
           </div>
-          {!collapsed && (
-            <Link
-              href="/"
-              className="bo-nav-btn"
-              style={{ border: '1px solid rgba(255,255,255,0.14)', justifyContent: 'center' }}
-            >
+          <Link
+            href="/"
+            className="bo-nav-btn bo-store-link"
+            title="Voir la boutique"
+            data-tooltip="Voir la boutique"
+          >
+            <span className="bo-nav-ic">
               <ExternalLink size={15} />
-              <span>Voir la boutique</span>
-            </Link>
-          )}
+            </span>
+            {!collapsed && <span>Voir la boutique</span>}
+          </Link>
         </div>
       </aside>
 
@@ -424,11 +514,15 @@ export function AdminShell({ initialDb }: { initialDb: StoreDb }) {
               <Menu size={18} />
             </button>
             <div className="bo-topbar-title">
-              <div className="eyebrow">
-                {brandScope === 'all'
-                  ? 'Maison Rak Group · 3 Univers'
-                  : `Univers ${BRANDS[brandScope].name}`}
-              </div>
+              <nav className="bo-breadcrumb" aria-label="Fil d'Ariane">
+                <span>Rak Group</span>
+                <span aria-hidden="true">/</span>
+                <span>{MODULE_META[activeModule].section}</span>
+                <span aria-hidden="true">/</span>
+                <span className="bo-breadcrumb-scope">
+                  {brandScope === 'all' ? 'Groupe (3 univers)' : BRANDS[brandScope].name}
+                </span>
+              </nav>
               <h1>{MODULE_META[activeModule].label}</h1>
             </div>
           </div>
@@ -437,14 +531,17 @@ export function AdminShell({ initialDb }: { initialDb: StoreDb }) {
             <div className="bo-search-box">
               <Search size={15} color="#7A6F66" />
               <input
+                ref={searchInputRef}
                 value={globalSearch}
                 onChange={(e) => setGlobalSearch(e.target.value)}
                 placeholder="Rechercher commande, produit, cliente…"
               />
-              {globalSearch && (
+              {globalSearch ? (
                 <button type="button" onClick={() => setGlobalSearch('')} aria-label="Effacer">
                   <X size={14} />
                 </button>
+              ) : (
+                <kbd className="bo-kbd">⌘K</kbd>
               )}
               {searchHits.length > 0 && (
                 <div className="bo-search-results">
