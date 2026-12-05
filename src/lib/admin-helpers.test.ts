@@ -1,0 +1,110 @@
+import { describe, expect, it } from 'vitest';
+import { INITIAL_DB } from '@/data/seed';
+import {
+  canAccessModule,
+  computeAnalytics,
+  getRoleBrandScope,
+  parseCatalogCsv,
+  toCsv,
+} from './admin-helpers';
+import { calculateTotals, evaluatePromoCode } from './pricing';
+
+const productsById = new Map(INITIAL_DB.products.map((p) => [p.id, p]));
+
+describe('Rak Group Back-Office RBAC, Promotions, Analytics & CSV', () => {
+  it('enforces RBAC module permissions and brand lock for all 7 roles', () => {
+    expect(canAccessModule('super_admin', 'team')).toBe(true);
+    expect(getRoleBrandScope('super_admin')).toBe('all');
+
+    expect(getRoleBrandScope('manager_hair')).toBe('hair');
+    expect(canAccessModule('manager_hair', 'catalog')).toBe(true);
+    expect(canAccessModule('manager_hair', 'team')).toBe(false);
+
+    expect(canAccessModule('logistics', 'orders')).toBe(true);
+    expect(canAccessModule('logistics', 'inventory')).toBe(true);
+    expect(canAccessModule('logistics', 'promotions')).toBe(false);
+
+    expect(canAccessModule('sav', 'sav')).toBe(true);
+    expect(canAccessModule('sav', 'catalog')).toBe(false);
+
+    expect(canAccessModule('marketing', 'content')).toBe(true);
+    expect(canAccessModule('marketing', 'promotions')).toBe(true);
+  });
+
+  it('evaluates promotions with minOrder, brand scope, and look stackability rules', () => {
+    const items = [
+      { key: 'h1|16', id: 'h1', label: '16" · 150 %', price: 125000, qty: 1 },
+      { key: 'e1|50', id: 'e1', label: '50 ml', price: 35000, qty: 1 },
+      { key: 's5|39', id: 's5', label: 'Pointure 39', price: 58500, qty: 1 },
+    ];
+    const sub = 218500;
+
+    // LOOKVIP is not stackable with complete look discount
+    const blocked = evaluatePromoCode(
+      'LOOKVIP',
+      sub,
+      items,
+      productsById,
+      INITIAL_DB.promotions,
+      true,
+      INITIAL_DB.storeSettings
+    );
+    expect(blocked.valid).toBe(false);
+
+    // BIENVENUE is stackable with complete look
+    const stacked = calculateTotals(items, productsById, {
+      promoCode: 'BIENVENUE',
+      promotions: INITIAL_DB.promotions,
+      settings: INITIAL_DB.storeSettings,
+    });
+    expect(stacked.look).toBe(21850);
+    expect(stacked.promo).toBe(3000);
+
+    // HAIRGLAM applies 10% only on Rak Hair item (125 000 * 10% = 12 500)
+    const hairOnly = evaluatePromoCode(
+      'HAIRGLAM',
+      sub,
+      items,
+      productsById,
+      INITIAL_DB.promotions,
+      false,
+      INITIAL_DB.storeSettings
+    );
+    expect(hairOnly.valid).toBe(true);
+    expect(hairOnly.discount).toBe(12500);
+  });
+
+  it('computes accurate group and brand-scoped analytics', () => {
+    const groupStats = computeAnalytics(INITIAL_DB, 'all');
+    expect(groupStats.totalOrders).toBe(INITIAL_DB.orders.length);
+    expect(groupStats.multiBrandRate).toBeGreaterThanOrEqual(20);
+    expect(groupStats.stockValue).toBeGreaterThan(0);
+    expect(groupStats.monthlySeries.length).toBeGreaterThanOrEqual(3);
+
+    const essenceStats = computeAnalytics(INITIAL_DB, 'essence');
+    expect(essenceStats.totalRevenue).toBe(groupStats.brandNet.essence);
+  });
+
+  it('generates RFC-4180 CSV with BOM and parses catalog CSV with validation', () => {
+    const csv = toCsv(
+      ['Nom', 'Note'],
+      [['Ambre "Sacré"', 'Sillage;intense']]
+    );
+    expect(csv.startsWith('\uFEFF')).toBe(true);
+    expect(csv).toContain('"Ambre ""Sacré"""');
+    expect(csv).toContain('"Sillage;intense"');
+
+    const parsed = parseCatalogCsv(
+      [
+        'marque;categorie;nom;sous_titre;prix;stock;badge;description',
+        'essence;Parfums;Oud Royal;Eau de parfum;42000;15;Nouveau;Boisé intense',
+        'inconnue;Test;Produit KO;;10000;5;;',
+      ].join('\n')
+    );
+    expect(parsed.valid).toHaveLength(1);
+    expect(parsed.valid[0].brand).toBe('essence');
+    expect(parsed.valid[0].price).toBe(42000);
+    expect(parsed.errors).toHaveLength(1);
+    expect(parsed.errors[0].line).toBe(3);
+  });
+});

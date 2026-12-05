@@ -171,7 +171,7 @@ export function AccountClient({
                       </span>
                     </div>
                     <span className={`pill ${o.status === 4 ? 'green' : ''}`}>
-                      {['', 'Payée', 'En préparation', 'Expédiée', 'Livrée'][o.status]}
+                      {['', 'Payée', 'En préparation', 'Expédiée', 'Livrée', 'Remboursée / Annulée'][o.status]}
                     </span>
                   </div>
 
@@ -200,14 +200,20 @@ export function AccountClient({
                     </div>
                   </div>
 
-                  <div className="timeline">
-                    {['Payée', 'En préparation', 'Expédiée', 'Livrée'].map((label, i) => (
-                      <div key={label} className={`tl-step ${i < o.status ? 'done' : ''}`}>
-                        <i />
-                        {label}
-                      </div>
-                    ))}
-                  </div>
+                  {o.status === 5 ? (
+                    <div className="muted" style={{ fontSize: 13, padding: '8px 0' }}>
+                      Commande remboursée / annulée{o.refundReason ? ` · ${o.refundReason}` : ''}.
+                    </div>
+                  ) : (
+                    <div className="timeline">
+                      {['Payée', 'En préparation', 'Expédiée', 'Livrée'].map((label, i) => (
+                        <div key={label} className={`tl-step ${i < o.status ? 'done' : ''}`}>
+                          <i />
+                          {label}
+                        </div>
+                      ))}
+                    </div>
+                  )}
 
                   <div className="order-actions">
                     <button
@@ -272,7 +278,7 @@ export function AccountClient({
                   <div key={field} style={{ marginBottom: 22 }}>
                     <h4
                       style={{
-                        fontFamily: 'var(--font-jost), sans-serif',
+                        fontFamily: 'var(--font-sans), sans-serif',
                         fontSize: 12,
                         letterSpacing: '0.16em',
                         textTransform: 'uppercase',

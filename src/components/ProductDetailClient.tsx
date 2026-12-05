@@ -3,11 +3,14 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
+  Bell,
   Check,
   Heart,
+  HelpCircle,
   MessageCircle,
   RefreshCw,
   Ruler,
+  Share2,
   ShieldCheck,
   ShoppingBag,
   Sparkles,
@@ -19,14 +22,51 @@ import { RatingStars } from '@/components/RatingStars';
 import { useMarketplace } from '@/components/MarketplaceContext';
 import { BRANDS, REVIEWS_BY_BRAND } from '@/data/seed';
 import { formatFcfa, unitPrice, variantLabel } from '@/lib/pricing';
-import type { Product, VariantSelection } from '@/lib/types';
+import type { Product, ProductReview, StoreSettings, VariantSelection } from '@/lib/types';
+
+const BRAND_QA: Record<string, Array<{ q: string; a: string }>> = {
+  essence: [
+    {
+      q: 'Comment prolonger la tenue du sillage toute la journée ?',
+      a: 'Vaporisez sur une peau hydratée (idéalement après une huile sèche parfumée) sur les points de pulsation sans frotter.',
+    },
+    {
+      q: 'Puis-je retourner le flacon s’il ne me convient pas ?',
+      a: 'Le retour est accepté sous 14 jours si le flacon est non ouvert et son scellé intact.',
+    },
+  ],
+  hair: [
+    {
+      q: 'Les mèches peuvent-elles être colorées ou lissées à chaud ?',
+      a: 'Oui, nos gammes 100 % cheveux humains Remy supportent le coiffage à chaud (avec protecteur thermique) et la coloration professionnelle.',
+    },
+    {
+      q: 'Comment mesurer mon tour de tête avant de commander ?',
+      a: 'Utilisez un mètre ruban souple en partant du front, au-dessus des oreilles jusqu’à la nuque. Nos conseillères vous guident gratuitement sous 24 h.',
+    },
+  ],
+  sandale: [
+    {
+      q: 'L’échange de pointure est-il vraiment gratuit ?',
+      a: 'Oui, Mo Sandale offre l’échange de pointure pendant 30 jours avec réservation immédiate de la nouvelle taille.',
+    },
+    {
+      q: 'Que signifie la numérotation sur les séries limitées ?',
+      a: 'Chaque paire est gravée et produite en quantité restreinte (ex. 150 exemplaires) avec un maximum de 2 paires par cliente.',
+    },
+  ],
+};
 
 export function ProductDetailClient({
   product,
   complements,
+  initialReviews = [],
+  settings,
 }: {
   product: Product;
   complements: Product[];
+  initialReviews?: ProductReview[];
+  settings?: StoreSettings;
 }) {
   const brand = BRANDS[product.brand];
   const { favs, toggleFav, addToCart, notify, openSizeGuide, openAdviceModal } = useMarketplace();
@@ -39,12 +79,28 @@ export function ProductDetailClient({
   });
   const [qty, setQty] = useState(1);
   const [thumb, setThumb] = useState(0);
-  const [tab, setTab] = useState<'desc' | 'specs' | 'ship' | 'reviews'>('desc');
+  const [tab, setTab] = useState<'desc' | 'specs' | 'ship' | 'reviews' | 'qa'>('desc');
   const [sizeError, setSizeError] = useState('');
   const [showStickyBar, setShowStickyBar] = useState(false);
-  const [userReviews, setUserReviews] = useState<Array<{ n: string; r: number; t: string }>>([]);
+
+  const [dbReviews, setDbReviews] = useState<ProductReview[]>(initialReviews);
+  const [ratingFilter, setRatingFilter] = useState<number | 'all'>('all');
   const [reviewForm, setReviewForm] = useState({ n: '', r: 5, t: '' });
+  const [submittingReview, setSubmittingReview] = useState(false);
+
+  const [restockTarget, setRestockTarget] = useState<string | null>(
+    product.stock === 0 ? 'Produit complet' : null
+  );
+  const [restockEmail, setRestockEmail] = useState('');
+  const [restockSent, setRestockSent] = useState(false);
+
+  const [qaList, setQaList] = useState<Array<{ q: string; a: string }>>(
+    BRAND_QA[product.brand] ?? []
+  );
+  const [questionInput, setQuestionInput] = useState('');
   const addRowRef = useRef<HTMLDivElement>(null);
+
+  const maxLimitedQty = product.limited ? settings?.limitedMaxQtyPerCustomer ?? 2 : 99;
 
   useEffect(() => {
     const el = addRowRef.current;
@@ -74,7 +130,45 @@ export function ProductDetailClient({
   const currentPrice = unitPrice(product, sel);
   const isFav = favs.includes(product.id);
 
+  async function submitRestockAlert(e: React.FormEvent) {
+    e.preventDefault();
+    if (!restockEmail.trim() || !restockTarget) return;
+    const res = await fetch('/api/inventory', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'add_alert',
+        productId: product.id,
+        variantLabel: restockTarget,
+        email: restockEmail.trim(),
+      }),
+    });
+    if (res.ok) {
+      setRestockSent(true);
+      setRestockEmail('');
+      notify(`Alerte enregistrée pour ${restockTarget}.`);
+    }
+  }
+
+  async function handleShare() {
+    const url = typeof window !== 'undefined' ? window.location.href : '';
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: product.name, text: product.sub, url });
+        return;
+      }
+      await navigator.clipboard.writeText(url);
+      notify('Lien de la fiche produit copié.');
+    } catch {
+      notify('Lien prêt à partager.');
+    }
+  }
+
   function handleAdd() {
+    if (product.stock <= 0) {
+      notify('Produit en rupture : inscrivez-vous à l’alerte retour en stock.');
+      return;
+    }
     if (product.sizes && !sel.size) {
       setSizeError('Veuillez choisir votre pointure avant d’ajouter au panier.');
       return;
@@ -86,7 +180,7 @@ export function ProductDetailClient({
       id: product.id,
       label,
       price: currentPrice,
-      qty,
+      qty: Math.min(qty, maxLimitedQty),
     });
   }
 
@@ -153,7 +247,14 @@ export function ProductDetailClient({
             {formatFcfa(currentPrice)}
             {product.old && <s>{formatFcfa(product.old)}</s>}
           </div>
-          <div className="tax">TTC · Livraison offerte dès 40 000 FCFA · Stock : {product.stock} unités</div>
+          <div className="tax">
+            TTC · Livraison offerte dès {formatFcfa(settings?.freeShippingThreshold ?? 40000)} ·{' '}
+            {product.preorder
+              ? `Précommande (${product.preorderDate || 'sous 10 jours'})`
+              : product.stock > 0
+                ? `Stock : ${product.stock} unités`
+                : 'Momentanément épuisé'}
+          </div>
 
           {product.brand === 'essence' && product.notes && product.variants && (
             <>
@@ -397,9 +498,12 @@ export function ProductDetailClient({
                       className={`opt ${sel.size === z ? 'active' : ''} ${isOut ? 'disabled' : ''}`}
                       onClick={() => {
                         if (isOut) {
-                          notify(`Pointure ${z} épuisée : alerte de retour en stock activée.`);
+                          setRestockTarget(`Pointure ${z}`);
+                          setRestockSent(false);
+                          notify(`Pointure ${z} épuisée : entrez votre e-mail ci-dessous pour être alertée.`);
                           return;
                         }
+                        setRestockTarget(null);
                         setSizeError('');
                         setSel((prev) => ({ ...prev, size: z }));
                       }}
@@ -410,9 +514,34 @@ export function ProductDetailClient({
                 })}
               </div>
               <p className="hint" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <Ruler size={14} /> {product.fit}. Pointure barrée = épuisée.
+                <Ruler size={14} /> {product.fit}. Pointure barrée = épuisée (cliquez pour recevoir une alerte).
               </p>
             </>
+          )}
+
+          {restockTarget && (
+            <form className="pdp-restock-box" onSubmit={submitRestockAlert}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13.5, fontWeight: 500 }}>
+                <Bell size={15} color="#B08D57" />
+                <span>Alerte retour en stock — {restockTarget}</span>
+              </div>
+              {restockSent ? (
+                <p style={{ fontSize: 13, color: 'var(--sandale)', marginTop: 6 }}>
+                  Merci ! Vous serez prévenue par e-mail dès le réassort.
+                </p>
+              ) : (
+                <div className="promo" style={{ marginTop: 10, marginBottom: 0 }}>
+                  <input
+                    type="email"
+                    required
+                    value={restockEmail}
+                    onChange={(e) => setRestockEmail(e.target.value)}
+                    placeholder="Votre e-mail pour être alertée…"
+                  />
+                  <button type="submit">M&apos;alerter</button>
+                </div>
+              )}
+            </form>
           )}
 
           {sizeError && <div className="err">{sizeError}</div>}
@@ -423,12 +552,13 @@ export function ProductDetailClient({
                 −
               </button>
               <span>{qty}</span>
-              <button type="button" onClick={() => setQty((q) => q + 1)}>
+              <button type="button" onClick={() => setQty((q) => Math.min(maxLimitedQty, q + 1))}>
                 +
               </button>
             </div>
             <button type="button" className="btn btn-dark" onClick={handleAdd}>
-              <ShoppingBag size={17} /> Ajouter · {formatFcfa(currentPrice * qty)}
+              <ShoppingBag size={17} /> {product.preorder ? 'Précommander' : 'Ajouter'} ·{' '}
+              {formatFcfa(currentPrice * qty)}
             </button>
             <button
               type="button"
@@ -437,6 +567,15 @@ export function ProductDetailClient({
               aria-label="Favori"
             >
               <Heart size={20} fill={isFav ? 'currentColor' : 'none'} />
+            </button>
+            <button
+              type="button"
+              className="icon-square"
+              onClick={handleShare}
+              aria-label="Partager"
+              title="Partager ce produit"
+            >
+              <Share2 size={18} />
             </button>
           </div>
 
@@ -479,7 +618,8 @@ export function ProductDetailClient({
                 ['desc', 'Description'],
                 ['specs', 'Caractéristiques'],
                 ['ship', 'Livraison & retours'],
-                ['reviews', `Avis (${product.reviews})`],
+                ['reviews', `Avis (${product.reviews + dbReviews.length})`],
+                ['qa', 'Questions & Réponses'],
               ] as const
             ).map(([k, label]) => (
               <button
@@ -567,24 +707,79 @@ export function ProductDetailClient({
             )}
             {tab === 'reviews' && (
               <>
-                {[...userReviews, ...REVIEWS_BY_BRAND[product.brand]].map((r, idx) => (
-                  <div key={`${r.n}-${idx}`} className="review">
-                    <RatingStars rating={r.r} /> <b style={{ marginLeft: 6 }}>{r.n}</b>
-                    <span className="verified" style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
-                      <Check size={12} /> Achat vérifié
-                    </span>
-                    <p>{r.t}</p>
-                  </div>
-                ))}
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
+                  {(['all', 5, 4] as const).map((rf) => (
+                    <button
+                      key={String(rf)}
+                      type="button"
+                      className={`showcase-tab ${ratingFilter === rf ? 'active' : ''}`}
+                      style={{ padding: '6px 14px', fontSize: 12.5 }}
+                      onClick={() => setRatingFilter(rf)}
+                    >
+                      {rf === 'all' ? 'Tous les avis' : `${rf} étoiles`}
+                    </button>
+                  ))}
+                </div>
+
+                {[
+                  ...dbReviews.map((r) => ({
+                    n: r.authorName,
+                    r: r.rating,
+                    t: r.comment,
+                    reply: r.reply,
+                  })),
+                  ...REVIEWS_BY_BRAND[product.brand].map((r) => ({ ...r, reply: undefined })),
+                ]
+                  .filter((r) => ratingFilter === 'all' || r.r === ratingFilter)
+                  .map((r, idx) => (
+                    <div key={`${r.n}-${idx}`} className="review">
+                      <RatingStars rating={r.r} /> <b style={{ marginLeft: 6 }}>{r.n}</b>
+                      <span className="verified" style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                        <Check size={12} /> Achat vérifié
+                      </span>
+                      <p>{r.t}</p>
+                      {r.reply && (
+                        <div
+                          style={{
+                            marginTop: 8,
+                            padding: '8px 12px',
+                            borderRadius: 10,
+                            background: 'var(--cream)',
+                            fontSize: 13,
+                          }}
+                        >
+                          <b>Maison Rak Group :</b> {r.reply}
+                        </div>
+                      )}
+                    </div>
+                  ))}
                 <form
                   className="form-card"
                   style={{ marginTop: 18, padding: 18 }}
-                  onSubmit={(e) => {
+                  onSubmit={async (e) => {
                     e.preventDefault();
                     if (!reviewForm.n.trim() || !reviewForm.t.trim()) return;
-                    setUserReviews((prev) => [reviewForm, ...prev]);
-                    setReviewForm({ n: '', r: 5, t: '' });
-                    notify('Merci pour votre avis !');
+                    setSubmittingReview(true);
+                    try {
+                      const res = await fetch('/api/reviews', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                          productId: product.id,
+                          authorName: reviewForm.n.trim(),
+                          rating: reviewForm.r,
+                          comment: reviewForm.t.trim(),
+                        }),
+                      });
+                      if (res.ok) {
+                        const data = await res.json();
+                        setDbReviews((prev) => [data.review, ...prev]);
+                        setReviewForm({ n: '', r: 5, t: '' });
+                        notify('Merci ! Votre avis vérifié a été publié.');
+                      }
+                    } finally {
+                      setSubmittingReview(false);
+                    }
                   }}
                 >
                   <h4 style={{ fontSize: 22, marginBottom: 10 }}>Laisser un avis</h4>
@@ -620,11 +815,64 @@ export function ProductDetailClient({
                       />
                     </div>
                   </div>
-                  <button type="submit" className="btn btn-outline" style={{ marginTop: 12 }}>
-                    Publier mon avis
+                  <button
+                    type="submit"
+                    disabled={submittingReview}
+                    className="btn btn-outline"
+                    style={{ marginTop: 12 }}
+                  >
+                    {submittingReview ? 'Publication…' : 'Publier mon avis'}
                   </button>
                 </form>
               </>
+            )}
+            {tab === 'qa' && (
+              <div>
+                <div style={{ display: 'grid', gap: 12 }}>
+                  {qaList.map((item, idx) => (
+                    <div
+                      key={idx}
+                      style={{
+                        padding: '12px 14px',
+                        background: '#fff',
+                        border: '1px solid var(--line)',
+                        borderRadius: 12,
+                      }}
+                    >
+                      <b style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 14 }}>
+                        <HelpCircle size={15} color="#B08D57" /> {item.q}
+                      </b>
+                      <p className="muted" style={{ fontSize: 13.5, marginTop: 4 }}>
+                        {item.a}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+                <form
+                  className="promo"
+                  style={{ marginTop: 16 }}
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!questionInput.trim()) return;
+                    setQaList((prev) => [
+                      {
+                        q: questionInput.trim(),
+                        a: 'Question transmise à notre équipe conseil. Réponse sous 24 h ouvrées.',
+                      },
+                      ...prev,
+                    ]);
+                    setQuestionInput('');
+                    notify('Votre question a bien été enregistrée.');
+                  }}
+                >
+                  <input
+                    value={questionInput}
+                    onChange={(e) => setQuestionInput(e.target.value)}
+                    placeholder="Poser une question sur ce produit…"
+                  />
+                  <button type="submit">Envoyer</button>
+                </form>
+              </div>
             )}
           </div>
         </div>

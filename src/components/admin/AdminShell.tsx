@@ -1,0 +1,600 @@
+'use client';
+
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import {
+  AlertTriangle,
+  Bell,
+  ChevronLeft,
+  ChevronRight,
+  Crown,
+  ExternalLink,
+  FileText,
+  Headphones,
+  LayoutDashboard,
+  Lock,
+  Menu,
+  Package,
+  RefreshCw,
+  Search,
+  ShieldCheck,
+  ShoppingBag,
+  Sparkles,
+  Tag,
+  Users,
+  X,
+} from 'lucide-react';
+import { BRANDS, BRAND_ORDER } from '@/data/seed';
+import {
+  ROLE_CONFIG,
+  canAccessModule,
+  computeAnalytics,
+  getRoleBrandScope,
+} from '@/lib/admin-helpers';
+import { useMarketplace } from '@/components/MarketplaceContext';
+import type {
+  AdminModuleId,
+  AdminRole,
+  BrandId,
+  StoreDb,
+} from '@/lib/types';
+import './admin.css';
+import { OverviewModule } from './OverviewModule';
+import { OrdersModule } from './OrdersModule';
+import { CatalogModule } from './CatalogModule';
+import { InventoryModule } from './InventoryModule';
+import { PromotionsModule } from './PromotionsModule';
+import { CustomersModule } from './CustomersModule';
+import { SavModule } from './SavModule';
+import { ContentModule } from './ContentModule';
+import { TeamSecurityModule } from './TeamSecurityModule';
+
+export interface AdminContextProps {
+  db: StoreDb;
+  setDb: React.Dispatch<React.SetStateAction<StoreDb>>;
+  activeRole: AdminRole;
+  activeActorName: string;
+  brandScope: BrandId | 'all';
+  isBrandLocked: boolean;
+  adminFetch: (url: string, init?: RequestInit) => Promise<Response>;
+  refreshDb: () => Promise<void>;
+  navigateTo: (moduleId: AdminModuleId, targetId?: string) => void;
+  focusTarget: string | null;
+  clearFocusTarget: () => void;
+  notify: (msg: string) => void;
+}
+
+const MODULE_META: Record<
+  AdminModuleId,
+  { label: string; section: 'Opérations' | 'Croissance' | 'Administration'; icon: React.ReactNode }
+> = {
+  overview: {
+    label: 'Pilotage & Reporting',
+    section: 'Opérations',
+    icon: <LayoutDashboard size={18} />,
+  },
+  orders: {
+    label: 'Commandes & Logistique',
+    section: 'Opérations',
+    icon: <ShoppingBag size={18} />,
+  },
+  catalog: {
+    label: 'Catalogue (PIM)',
+    section: 'Opérations',
+    icon: <Sparkles size={18} />,
+  },
+  inventory: {
+    label: 'Stocks & Séries limitées',
+    section: 'Opérations',
+    icon: <Package size={18} />,
+  },
+  promotions: {
+    label: 'Promotions & Look',
+    section: 'Croissance',
+    icon: <Tag size={18} />,
+  },
+  customers: {
+    label: 'Clientes (CRM) & Fidélité',
+    section: 'Croissance',
+    icon: <Users size={18} />,
+  },
+  sav: {
+    label: 'SAV, Retours & Conseils',
+    section: 'Opérations',
+    icon: <Headphones size={18} />,
+  },
+  content: {
+    label: 'Contenus, Looks & Avis',
+    section: 'Croissance',
+    icon: <FileText size={18} />,
+  },
+  team: {
+    label: 'Équipe, Rôles & Audit',
+    section: 'Administration',
+    icon: <ShieldCheck size={18} />,
+  },
+};
+
+export function AdminShell({ initialDb }: { initialDb: StoreDb }) {
+  const { notify } = useMarketplace();
+  const [db, setDb] = useState<StoreDb>(initialDb);
+  const [activeRole, setActiveRole] = useState<AdminRole>('super_admin');
+  const [selectedBrandScope, setSelectedBrandScope] = useState<BrandId | 'all'>('all');
+  const [activeModule, setActiveModule] = useState<AdminModuleId>('overview');
+  const [focusTarget, setFocusTarget] = useState<string | null>(null);
+  const [collapsed, setCollapsed] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [globalSearch, setGlobalSearch] = useState('');
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const lockedScope = getRoleBrandScope(activeRole);
+  const isBrandLocked = lockedScope !== 'all';
+  const brandScope: BrandId | 'all' = isBrandLocked ? lockedScope : selectedBrandScope;
+
+  const currentStaffUser = useMemo(
+    () => db.staffUsers.find((u) => u.role === activeRole) ?? db.staffUsers[0],
+    [db.staffUsers, activeRole]
+  );
+  const activeActorName = currentStaffUser?.name ?? ROLE_CONFIG[activeRole].label;
+
+  useEffect(() => {
+    if (!canAccessModule(activeRole, activeModule)) {
+      setActiveModule(ROLE_CONFIG[activeRole].modules[0] ?? 'overview');
+    }
+  }, [activeRole, activeModule]);
+
+  const adminFetch = useCallback(
+    async (url: string, init: RequestInit = {}) => {
+      const headers = new Headers(init.headers);
+      if (!headers.has('Content-Type') && init.body) {
+        headers.set('Content-Type', 'application/json');
+      }
+      headers.set('x-admin-actor', encodeURIComponent(activeActorName));
+      headers.set('x-admin-role', activeRole);
+      return fetch(url, { ...init, headers });
+    },
+    [activeActorName, activeRole]
+  );
+
+  const refreshDb = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      const res = await fetch('/api/admin/bootstrap', { cache: 'no-store' });
+      if (res.ok) {
+        const data = (await res.json()) as { db: StoreDb };
+        setDb(data.db);
+      }
+    } finally {
+      setRefreshing(false);
+    }
+  }, []);
+
+  const navigateTo = useCallback(
+    (moduleId: AdminModuleId, targetId?: string) => {
+      if (!canAccessModule(activeRole, moduleId)) {
+        notify('Votre rôle actuel ne donne pas accès à ce module.');
+        return;
+      }
+      setActiveModule(moduleId);
+      setFocusTarget(targetId ?? null);
+      setMobileMenuOpen(false);
+      setGlobalSearch('');
+    },
+    [activeRole, notify]
+  );
+
+  const analytics = useMemo(() => computeAnalytics(db, brandScope), [db, brandScope]);
+
+  const badges: Partial<Record<AdminModuleId, { count: number; alert?: boolean }>> = {
+    orders: { count: analytics.ordersToPrepareCount },
+    inventory: {
+      count: analytics.lowStockCount + analytics.outOfStockCount + analytics.pendingAlertsCount,
+      alert: analytics.outOfStockCount > 0,
+    },
+    sav: {
+      count: analytics.openSavCount + analytics.pendingAdviceCount,
+      alert: analytics.openSavCount > 0,
+    },
+    content: {
+      count: db.reviews.filter((r) => r.status === 'En attente').length,
+    },
+  };
+
+  // Global spotlight search results
+  const searchHits = useMemo(() => {
+    const q = globalSearch.trim().toLowerCase();
+    if (q.length < 2) return [];
+    const hits: Array<{ kind: string; label: string; sub: string; module: AdminModuleId; id: string }> = [];
+
+    for (const o of db.orders) {
+      if (o.no.toLowerCase().includes(q) || o.customerName.toLowerCase().includes(q)) {
+        hits.push({
+          kind: 'Commande',
+          label: o.no,
+          sub: `${o.customerName} · ${o.pay}`,
+          module: 'orders',
+          id: o.no,
+        });
+      }
+    }
+    for (const p of db.products) {
+      if (brandScope !== 'all' && p.brand !== brandScope) continue;
+      if (
+        p.name.toLowerCase().includes(q) ||
+        p.cat.toLowerCase().includes(q) ||
+        (p.sku ?? '').toLowerCase().includes(q)
+      ) {
+        hits.push({
+          kind: BRANDS[p.brand].name,
+          label: p.name,
+          sub: `${p.cat} · Stock ${p.stock}`,
+          module: 'catalog',
+          id: p.id,
+        });
+      }
+    }
+    for (const c of db.customers) {
+      if (c.fullName.toLowerCase().includes(q) || c.email.toLowerCase().includes(q)) {
+        hits.push({
+          kind: 'Cliente',
+          label: c.fullName,
+          sub: `${c.segment} · ${c.city}`,
+          module: 'customers',
+          id: c.id,
+        });
+      }
+    }
+    for (const t of db.savTickets) {
+      if (t.id.toLowerCase().includes(q) || t.orderNo.toLowerCase().includes(q)) {
+        hits.push({
+          kind: 'Ticket SAV',
+          label: t.id,
+          sub: `${t.itemName} · ${t.status}`,
+          module: 'sav',
+          id: t.id,
+        });
+      }
+    }
+
+    return hits.filter((h) => canAccessModule(activeRole, h.module)).slice(0, 8);
+  }, [globalSearch, db, brandScope, activeRole]);
+
+  const notifications = useMemo(() => {
+    const list: Array<{ title: string; detail: string; module: AdminModuleId; target?: string }> = [];
+    if (analytics.ordersToPrepareCount > 0) {
+      list.push({
+        title: `${analytics.ordersToPrepareCount} commande(s) à préparer`,
+        detail: 'Statut Payée ou En préparation',
+        module: 'orders',
+      });
+    }
+    if (analytics.outOfStockCount > 0 || analytics.lowStockCount > 0) {
+      list.push({
+        title: `${analytics.outOfStockCount} rupture(s) · ${analytics.lowStockCount} stock faible`,
+        detail: 'Vérifier le réassort et les pointures',
+        module: 'inventory',
+      });
+    }
+    if (analytics.openSavCount > 0) {
+      list.push({
+        title: `${analytics.openSavCount} ticket(s) SAV en cours`,
+        detail: 'Retours et échanges de pointure à traiter',
+        module: 'sav',
+      });
+    }
+    if (analytics.pendingAdviceCount > 0) {
+      list.push({
+        title: `${analytics.pendingAdviceCount} conseil(s) Rak Hair en attente`,
+        detail: 'Engagement réponse sous 24 h ouvrées',
+        module: 'sav',
+      });
+    }
+    return list;
+  }, [analytics]);
+
+  const ctxProps: AdminContextProps = {
+    db,
+    setDb,
+    activeRole,
+    activeActorName,
+    brandScope,
+    isBrandLocked,
+    adminFetch,
+    refreshDb,
+    navigateTo,
+    focusTarget,
+    clearFocusTarget: () => setFocusTarget(null),
+    notify: (msg) => notify(msg),
+  };
+
+  const allowedModules = ROLE_CONFIG[activeRole].modules;
+  const sections: Array<'Opérations' | 'Croissance' | 'Administration'> = [
+    'Opérations',
+    'Croissance',
+    'Administration',
+  ];
+
+  return (
+    <div className={`bo-shell ${collapsed ? 'collapsed' : ''}`}>
+      {mobileMenuOpen && (
+        <div
+          className="bo-mobile-backdrop"
+          onClick={() => setMobileMenuOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+      <aside className={`bo-sidebar ${mobileMenuOpen ? 'mobile-open' : ''}`}>
+        <div className="bo-side-head">
+          <div className="bo-brand-lockup">
+            <span className="bo-brand-crest">
+              <Crown size={18} />
+            </span>
+            {!collapsed && (
+              <div>
+                <b>RAK GROUP</b>
+                <small>Back-office</small>
+              </div>
+            )}
+          </div>
+          <button
+            type="button"
+            className="bo-collapse-btn"
+            onClick={() => {
+              if (mobileMenuOpen) setMobileMenuOpen(false);
+              else setCollapsed((v) => !v);
+            }}
+            aria-label="Réduire la barre latérale"
+          >
+            {mobileMenuOpen ? <X size={16} /> : collapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
+          </button>
+        </div>
+
+        <nav className="bo-nav" aria-label="Modules back-office">
+          {sections.map((section) => {
+            const mods = allowedModules.filter((m) => MODULE_META[m].section === section);
+            if (!mods.length) return null;
+            return (
+              <React.Fragment key={section}>
+                {!collapsed && <div className="bo-nav-section">{section}</div>}
+                {mods.map((m) => {
+                  const meta = MODULE_META[m];
+                  const badge = badges[m];
+                  return (
+                    <button
+                      key={m}
+                      type="button"
+                      className={`bo-nav-btn ${activeModule === m ? 'active' : ''}`}
+                      onClick={() => navigateTo(m)}
+                      title={meta.label}
+                    >
+                      {meta.icon}
+                      {!collapsed && <span>{meta.label}</span>}
+                      {!collapsed && badge && badge.count > 0 && (
+                        <span className={`bo-nav-badge ${badge.alert ? 'alert' : ''}`}>
+                          {badge.count}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </React.Fragment>
+            );
+          })}
+        </nav>
+
+        <div className="bo-side-foot">
+          <div className="bo-user-card" title={`${activeActorName} · ${ROLE_CONFIG[activeRole].label}`}>
+            <div className="bo-user-avatar">
+              {activeActorName
+                .split(' ')
+                .map((n) => n[0])
+                .slice(0, 2)
+                .join('')}
+            </div>
+            {!collapsed && (
+              <div style={{ minWidth: 0 }}>
+                <b>{activeActorName}</b>
+                <small>{ROLE_CONFIG[activeRole].shortLabel}</small>
+              </div>
+            )}
+          </div>
+          {!collapsed && (
+            <Link
+              href="/"
+              className="bo-nav-btn"
+              style={{ border: '1px solid rgba(255,255,255,0.14)', justifyContent: 'center' }}
+            >
+              <ExternalLink size={15} />
+              <span>Voir la boutique</span>
+            </Link>
+          )}
+        </div>
+      </aside>
+
+      <div className="bo-main">
+        <header className="bo-topbar">
+          <div className="bo-topbar-left">
+            <button
+              type="button"
+              className="bo-icon-btn bo-mobile-menu-btn"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="Ouvrir le menu"
+            >
+              <Menu size={18} />
+            </button>
+            <div className="bo-topbar-title">
+              <div className="eyebrow">
+                {brandScope === 'all'
+                  ? 'Maison Rak Group · 3 Univers'
+                  : `Univers ${BRANDS[brandScope].name}`}
+              </div>
+              <h1>{MODULE_META[activeModule].label}</h1>
+            </div>
+          </div>
+
+          <div className="bo-topbar-controls">
+            <div className="bo-search-box">
+              <Search size={15} color="#7A6F66" />
+              <input
+                value={globalSearch}
+                onChange={(e) => setGlobalSearch(e.target.value)}
+                placeholder="Rechercher commande, produit, cliente…"
+              />
+              {globalSearch && (
+                <button type="button" onClick={() => setGlobalSearch('')} aria-label="Effacer">
+                  <X size={14} />
+                </button>
+              )}
+              {searchHits.length > 0 && (
+                <div className="bo-search-results">
+                  {searchHits.map((hit, idx) => (
+                    <button
+                      key={`${hit.module}-${hit.id}-${idx}`}
+                      type="button"
+                      className="bo-search-hit"
+                      onClick={() => navigateTo(hit.module, hit.id)}
+                    >
+                      <div>
+                        <b>{hit.label}</b>
+                        <div className="muted" style={{ fontSize: 11.5 }}>
+                          {hit.sub}
+                        </div>
+                      </div>
+                      <span className="bo-pill">{hit.kind}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {isBrandLocked ? (
+              <span
+                className="bo-scope-pill"
+                style={{
+                  borderColor: BRANDS[brandScope as BrandId].color,
+                  color: BRANDS[brandScope as BrandId].color,
+                }}
+                title="Périmètre verrouillé selon votre rôle manager de marque"
+              >
+                <Lock size={13} />
+                {BRANDS[brandScope as BrandId].name}
+              </span>
+            ) : (
+              <select
+                className="bo-select"
+                aria-label="Périmètre marque"
+                value={selectedBrandScope}
+                onChange={(e) => setSelectedBrandScope(e.target.value as BrandId | 'all')}
+              >
+                <option value="all">Toutes les marques (Groupe)</option>
+                {BRAND_ORDER.map((b) => (
+                  <option key={b} value={b}>
+                    {BRANDS[b].name}
+                  </option>
+                ))}
+              </select>
+            )}
+
+            <select
+              className="bo-select"
+              aria-label="Rôle opérateur (RBAC)"
+              value={activeRole}
+              onChange={(e) => {
+                const nextRole = e.target.value as AdminRole;
+                setActiveRole(nextRole);
+                notify(`Session basculée : ${ROLE_CONFIG[nextRole].label}`);
+              }}
+              style={{ borderColor: 'var(--gold)' }}
+            >
+              {(Object.keys(ROLE_CONFIG) as AdminRole[]).map((roleKey) => (
+                <option key={roleKey} value={roleKey}>
+                  Rôle · {ROLE_CONFIG[roleKey].shortLabel}
+                </option>
+              ))}
+            </select>
+
+            <div style={{ position: 'relative' }}>
+              <button
+                type="button"
+                className="bo-icon-btn"
+                onClick={() => setNotifOpen((v) => !v)}
+                aria-label="Alertes opérationnelles"
+              >
+                <Bell size={17} />
+                {notifications.length > 0 && (
+                  <span className="bo-notif-dot">{notifications.length}</span>
+                )}
+              </button>
+              {notifOpen && (
+                <div className="bo-notif-pop">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span className="eyebrow">Centre d&apos;alertes</span>
+                    <button type="button" onClick={() => setNotifOpen(false)}>
+                      <X size={14} />
+                    </button>
+                  </div>
+                  {notifications.length === 0 ? (
+                    <p className="muted" style={{ fontSize: 13 }}>
+                      Tout est à jour.
+                    </p>
+                  ) : (
+                    notifications.map((n, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        className="bo-search-hit"
+                        style={{ background: 'var(--ivory)' }}
+                        onClick={() => {
+                          setNotifOpen(false);
+                          navigateTo(n.module, n.target);
+                        }}
+                      >
+                        <div>
+                          <b style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
+                            <AlertTriangle size={13} color="#B08D57" /> {n.title}
+                          </b>
+                          <small className="muted">{n.detail}</small>
+                        </div>
+                      </button>
+                    ))
+                  )}
+                </div>
+              )}
+            </div>
+
+            <button
+              type="button"
+              className="bo-icon-btn"
+              onClick={refreshDb}
+              aria-label="Actualiser les données"
+              title="Synchroniser avec la base"
+            >
+              <RefreshCw size={16} className={refreshing ? 'spin' : ''} />
+            </button>
+          </div>
+        </header>
+
+        <div className="bo-content">
+          {activeModule === 'overview' && <OverviewModule {...ctxProps} />}
+          {activeModule === 'orders' && <OrdersModule {...ctxProps} />}
+          {activeModule === 'catalog' && <CatalogModule {...ctxProps} />}
+          {activeModule === 'inventory' && <InventoryModule {...ctxProps} />}
+          {activeModule === 'promotions' && <PromotionsModule {...ctxProps} />}
+          {activeModule === 'customers' && <CustomersModule {...ctxProps} />}
+          {activeModule === 'sav' && <SavModule {...ctxProps} />}
+          {activeModule === 'content' && <ContentModule {...ctxProps} />}
+          {activeModule === 'team' && (
+            <TeamSecurityModule
+              {...ctxProps}
+              onSwitchRole={(role) => {
+                setActiveRole(role);
+                notify(`Simulation activée : ${ROLE_CONFIG[role].label}`);
+              }}
+            />
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

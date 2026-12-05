@@ -37,6 +37,12 @@ export interface ProductVariant {
   p: number;
 }
 
+export interface ProductSeo {
+  title: string;
+  description: string;
+  slug: string;
+}
+
 export interface Product {
   id: string;
   brand: BrandId;
@@ -53,6 +59,13 @@ export interface Product {
   reviews: number;
   stock: number;
   desc: string;
+  // Back-office PIM fields
+  sku?: string;
+  lowStockThreshold?: number;
+  preorder?: boolean;
+  preorderDate?: string;
+  active?: boolean;
+  seo?: ProductSeo;
   // Rak'Essence
   family?: string;
   conc?: string;
@@ -132,6 +145,8 @@ export interface BrandRevenueLine {
   net: number;
 }
 
+export type LineFulfillmentStatus = 'pending' | 'packed' | 'shipped' | 'refunded';
+
 export interface OrderItemSnapshot {
   id: string;
   brand: BrandId;
@@ -139,9 +154,10 @@ export interface OrderItemSnapshot {
   label: string;
   price: number;
   qty: number;
+  fulfillmentStatus?: LineFulfillmentStatus;
 }
 
-export type OrderStatus = 1 | 2 | 3 | 4; // 1: Payée, 2: En préparation, 3: Expédiée, 4: Livrée
+export type OrderStatus = 1 | 2 | 3 | 4 | 5; // 1: Payée, 2: En préparation, 3: Expédiée, 4: Livrée, 5: Remboursée / Annulée
 
 export interface Order {
   no: string;
@@ -165,6 +181,13 @@ export interface Order {
   giftWrap?: boolean;
   giftMessage?: string;
   breakdown: BrandRevenueLine[];
+  carrier?: string;
+  trackingNumber?: string;
+  internalNote?: string;
+  refundedAmount?: number;
+  refundReason?: string;
+  voucherCode?: string;
+  promoCodeUsed?: string;
 }
 
 export interface BeautyProfile {
@@ -187,6 +210,23 @@ export interface CustomerAddress {
   isDefault: boolean;
 }
 
+export type SavTicketStatus =
+  | 'Ouvert'
+  | 'Validé'
+  | 'Colis reçu'
+  | 'En cours'
+  | 'Remboursé'
+  | 'Échangé'
+  | 'Résolu';
+
+export interface SavMessage {
+  id: string;
+  author: string;
+  role: 'agent' | 'client' | 'system';
+  text: string;
+  createdAt: string;
+}
+
 export interface SavTicket {
   id: string;
   orderNo: string;
@@ -194,9 +234,18 @@ export interface SavTicket {
   type: string;
   reason: string;
   comment: string;
-  status: 'Ouvert' | 'En cours' | 'Résolu';
+  status: SavTicketStatus;
   createdAt: string;
+  brand?: BrandId;
+  customerEmail?: string;
+  hygieneSealChecked?: boolean;
+  returnLabelCode?: string;
+  refundAmount?: number;
+  voucherCode?: string;
+  messages?: SavMessage[];
 }
+
+export type AdviceStatus = 'Nouvelle' | 'Contactée' | 'Convertie' | 'Archivée';
 
 export interface AdviceRequest {
   id: string;
@@ -206,6 +255,194 @@ export interface AdviceRequest {
   texture: string;
   channel: string;
   message: string;
+  createdAt: string;
+  status?: AdviceStatus;
+  assignedTo?: string;
+  advisorNote?: string;
+  recommendedProductId?: string;
+}
+
+export type PromoType = 'percent' | 'fixed' | 'free_shipping' | 'gift_card';
+
+export interface Promotion {
+  id: string;
+  code: string;
+  name: string;
+  type: PromoType;
+  value: number;
+  minOrder: number;
+  scope: BrandId | 'all';
+  stackableWithLook: boolean;
+  maxUses: number | null;
+  usedCount: number;
+  startsAt: string;
+  endsAt: string;
+  active: boolean;
+  createdAt: string;
+}
+
+export interface FlashSale {
+  id: string;
+  name: string;
+  brand: BrandId | 'all';
+  discountPercent: number;
+  productIds: string[];
+  startsAt: string;
+  endsAt: string;
+  active: boolean;
+}
+
+export interface StoreSettings {
+  lookDiscountRate: number;
+  lookDiscountEnabled: boolean;
+  lookStackableWithPercentPromo: boolean;
+  freeShippingThreshold: number;
+  limitedMaxQtyPerCustomer: number;
+  loyaltyFcfaPerPoint: number;
+  announcementBar: string;
+  giftWrapFee: number;
+  defaultLowStockThreshold: number;
+}
+
+export type StockMovementType = 'restock' | 'order' | 'adjustment' | 'return';
+
+export interface StockMovement {
+  id: string;
+  productId: string;
+  productName: string;
+  brand: BrandId;
+  type: StockMovementType;
+  delta: number;
+  previousStock: number;
+  newStock: number;
+  reason: string;
+  actor: string;
+  createdAt: string;
+}
+
+export interface StockAlert {
+  id: string;
+  productId: string;
+  productName: string;
+  brand: BrandId;
+  variantLabel: string;
+  email: string;
+  notified: boolean;
+  createdAt: string;
+}
+
+export type CustomerSegment =
+  | 'VIP Multi-marques'
+  | 'Événement'
+  | 'Fidèle Mono-marque'
+  | 'Nouvelle'
+  | 'À réactiver';
+
+export interface CrmCustomer {
+  id: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  city: string;
+  country: string;
+  segment: CustomerSegment;
+  loyaltyPoints: number;
+  beautyProfile: BeautyProfile;
+  consents: {
+    newsletter: boolean;
+    sms: boolean;
+    profiling: boolean;
+  };
+  notes: string;
+  createdAt: string;
+}
+
+export interface CuratedLook {
+  id: string;
+  slug: string;
+  name: string;
+  occasion: string;
+  description: string;
+  hairId: string;
+  essenceId: string;
+  sandaleId: string;
+  active: boolean;
+}
+
+export interface BlogPost {
+  id: string;
+  title: string;
+  slug: string;
+  brand: BrandId | 'all';
+  category: string;
+  excerpt: string;
+  content: string;
+  author: string;
+  status: 'Publié' | 'Brouillon';
+  publishedAt: string;
+}
+
+export interface BrandBanner {
+  brand: BrandId;
+  headline: string;
+  tagline: string;
+  promoText: string;
+  ctaLabel: string;
+  active: boolean;
+}
+
+export interface ProductReview {
+  id: string;
+  productId: string;
+  productName: string;
+  brand: BrandId;
+  authorName: string;
+  rating: number;
+  comment: string;
+  verifiedPurchase: boolean;
+  status: 'Approuvé' | 'En attente' | 'Masqué';
+  reply?: string;
+  createdAt: string;
+}
+
+export type AdminRole =
+  | 'super_admin'
+  | 'manager_essence'
+  | 'manager_hair'
+  | 'manager_sandale'
+  | 'logistics'
+  | 'sav'
+  | 'marketing';
+
+export type AdminModuleId =
+  | 'overview'
+  | 'orders'
+  | 'catalog'
+  | 'inventory'
+  | 'promotions'
+  | 'customers'
+  | 'sav'
+  | 'content'
+  | 'team';
+
+export interface StaffUser {
+  id: string;
+  name: string;
+  email: string;
+  role: AdminRole;
+  twoFactorEnabled: boolean;
+  active: boolean;
+  lastLoginAt: string;
+}
+
+export interface AuditLog {
+  id: string;
+  actorName: string;
+  actorRole: AdminRole;
+  module: AdminModuleId;
+  action: string;
+  target: string;
+  details: string;
   createdAt: string;
 }
 
@@ -217,4 +454,16 @@ export interface StoreDb {
   beautyProfile: BeautyProfile;
   addresses: CustomerAddress[];
   loyaltyPoints: number;
+  promotions: Promotion[];
+  flashSales: FlashSale[];
+  storeSettings: StoreSettings;
+  stockMovements: StockMovement[];
+  stockAlerts: StockAlert[];
+  customers: CrmCustomer[];
+  looks: CuratedLook[];
+  blogPosts: BlogPost[];
+  brandBanners: BrandBanner[];
+  reviews: ProductReview[];
+  staffUsers: StaffUser[];
+  auditLogs: AuditLog[];
 }

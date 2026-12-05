@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import { ProductDetailClient } from '@/components/ProductDetailClient';
-import { BRAND_ORDER } from '@/data/seed';
+import { BRANDS, BRAND_ORDER } from '@/data/seed';
+import { priceFrom } from '@/lib/pricing';
 import { readDb } from '@/lib/store';
 
 export const dynamic = 'force-dynamic';
@@ -18,6 +19,51 @@ export default async function ProductPage({
   const complements = BRAND_ORDER.filter((b) => b !== product.brand).flatMap((b) =>
     db.products.filter((p) => p.brand === b).slice(0, 2)
   );
+  const reviews = db.reviews.filter(
+    (r) => r.productId === product.id && r.status === 'Approuvé'
+  );
 
-  return <ProductDetailClient product={product} complements={complements} />;
+  const schemaJsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: product.name,
+    description: product.desc,
+    brand: {
+      '@type': 'Brand',
+      name: BRANDS[product.brand].name,
+    },
+    sku: product.sku ?? product.id,
+    offers: {
+      '@type': 'Offer',
+      priceCurrency: 'XOF',
+      price: priceFrom(product),
+      availability:
+        product.stock > 0
+          ? 'https://schema.org/InStock'
+          : 'https://schema.org/OutOfStock',
+    },
+    aggregateRating:
+      product.reviews > 0
+        ? {
+            '@type': 'AggregateRating',
+            ratingValue: product.rating,
+            reviewCount: product.reviews,
+          }
+        : undefined,
+  };
+
+  return (
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaJsonLd) }}
+      />
+      <ProductDetailClient
+        product={product}
+        complements={complements}
+        initialReviews={reviews}
+        settings={db.storeSettings}
+      />
+    </>
+  );
 }

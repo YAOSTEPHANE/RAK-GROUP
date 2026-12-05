@@ -1,19 +1,20 @@
 import Link from 'next/link';
 import {
   ArrowRight,
+  BookOpen,
   Check,
   CreditCard,
-  Crown,
+  Flame,
   MessageCircle,
   ShoppingBag,
   Sparkles,
   UserCheck,
 } from 'lucide-react';
+import { HeroBgCarousel } from '@/components/HeroBgCarousel';
 import { HomeInteractiveShowcase } from '@/components/HomeInteractiveShowcase';
 import { ProductArt } from '@/components/ProductArt';
 import { RatingStars } from '@/components/RatingStars';
 import { BRANDS, BRAND_ORDER } from '@/data/seed';
-import { formatFcfa, priceFrom } from '@/lib/pricing';
 import { readDb } from '@/lib/store';
 
 export const dynamic = 'force-dynamic';
@@ -21,6 +22,13 @@ export const dynamic = 'force-dynamic';
 export default function HomePage() {
   const db = readDb();
   const byId = new Map(db.products.map((p) => [p.id, p]));
+  const lookPct = Math.round(db.storeSettings.lookDiscountRate * 100);
+  const activeLooks = db.looks.filter((l) => l.active);
+  const activeFlash = db.flashSales.find((f) => f.active);
+  const publishedPosts = db.blogPosts.filter((p) => p.status === 'Publié').slice(0, 3);
+  const publicPromos = db.promotions
+    .filter((p) => p.active && !p.code.startsWith('AVOIR-') && !p.code.startsWith('SAV-'))
+    .slice(0, 3);
 
   const stackItems = [
     { brand: BRANDS.hair, product: byId.get('h1')! },
@@ -39,81 +47,7 @@ export default function HomePage() {
 
   return (
     <div>
-      <section className="hero hero-halo">
-        <div className="container hero-grid">
-          <div>
-            <div className="hero-badge">
-              <Crown size={13} color="#B08D57" />
-              <span>Une seule maison · Trois univers</span>
-            </div>
-            <h1>
-              L&apos;allure
-              <br />
-              de la tête
-              <br />
-              <em>aux pieds.</em>
-            </h1>
-            <p className="lead">
-              Rak Group réunit trois marques qui accompagnent chaque femme dans son quotidien comme
-              dans ses grandes occasions : se parfumer, se coiffer, se chausser.
-            </p>
-            <div className="hero-actions">
-              <Link className="btn btn-dark" href="/look">
-                Composer mon look <ArrowRight size={17} />
-              </Link>
-              <a className="btn btn-outline" href="#universes">
-                Découvrir les univers
-              </a>
-            </div>
-            <div className="hero-facts">
-              <div>
-                <b>1</b>
-                <span>Compte unique</span>
-              </div>
-              <div>
-                <b>1</b>
-                <span>Seul panier</span>
-              </div>
-              <div>
-                <b>1</b>
-                <span>Seul paiement</span>
-              </div>
-            </div>
-          </div>
-
-          <div className="stack">
-            {stackItems.map(({ brand, product }) => {
-              const bg = product.bg ?? brand.bg;
-              return (
-                <Link
-                  key={brand.id}
-                  href={`/marques/${brand.id}`}
-                  className="stack-item"
-                  style={{ '--stack-accent': brand.color } as React.CSSProperties}
-                >
-                  <div
-                    className="stack-art"
-                    style={{ background: `linear-gradient(160deg, ${bg[0]}, ${bg[1]})` }}
-                  >
-                    <ProductArt product={product} />
-                  </div>
-                  <div>
-                    <span className="zone" style={{ color: brand.color }}>
-                      {brand.zone} · {brand.verb}
-                    </span>
-                    <h3>{brand.name}</h3>
-                    <p>{brand.tagline}</p>
-                    <span className="stack-price">Dès {formatFcfa(priceFrom(product))}</span>
-                  </div>
-                  <span className="arrow-circle">
-                    <ArrowRight size={18} />
-                  </span>
-                </Link>
-              );
-            })}
-          </div>
-        </div>
-      </section>
+      <HeroBgCarousel stackItems={stackItems} banners={db.brandBanners} />
 
       <div className="ux-marquee" aria-hidden="true">
         <div className="ux-marquee-track">
@@ -214,16 +148,17 @@ export default function HomePage() {
             <p>
               Choisissez votre coiffure, votre parfum et vos chaussures. Dès qu&apos;un article de
               chaque marque est dans votre panier, profitez de{' '}
-              <b style={{ color: '#fff' }}>−10 % automatiquement</b>.
+              <b style={{ color: '#fff' }}>−{lookPct} % automatiquement</b>.
             </p>
             <Link className="btn btn-gold" href="/look">
               Je compose mon look <ArrowRight size={17} />
             </Link>
             <div className="look-presets-bar">
-              <Link href="/look?preset=mariage">Look Mariage</Link>
-              <Link href="/look?preset=soiree">Look Soirée</Link>
-              <Link href="/look?preset=quotidien">Quotidien</Link>
-              <Link href="/look?preset=vacances">Vacances</Link>
+              {activeLooks.map((look) => (
+                <Link key={look.id} href={`/look?preset=${look.slug}`}>
+                  Look {look.name}
+                </Link>
+              ))}
             </div>
           </div>
           <div className="look-visual">
@@ -249,6 +184,35 @@ export default function HomePage() {
       </section>
 
       <HomeInteractiveShowcase products={db.products} />
+
+      {(activeFlash || publicPromos.length > 0) && (
+        <section className="container" style={{ marginBottom: 48 }}>
+          <div className="home-offers-panel">
+            <div>
+              <span className="eyebrow" style={{ color: 'var(--gold2)', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <Flame size={13} /> Privilèges &amp; Ventes Flash
+              </span>
+              <h2 style={{ fontSize: 'clamp(28px, 3.6vw, 40px)', margin: '8px 0 8px' }}>
+                {activeFlash ? activeFlash.name : 'Offres & codes de la Maison'}
+              </h2>
+              <p style={{ opacity: 0.82, fontSize: 14, maxWidth: 480 }}>
+                Profitez de nos codes privilèges cumulables ou dédiés à chaque univers ainsi que des
+                séries limitées Mo Sandale.
+              </p>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 14 }}>
+                {publicPromos.map((pr) => (
+                  <span key={pr.id} className="home-promo-pill">
+                    <b>{pr.code}</b> · {pr.name}
+                  </span>
+                ))}
+              </div>
+            </div>
+            <Link href="/offres" className="btn btn-gold">
+              Voir toutes les offres <ArrowRight size={16} />
+            </Link>
+          </div>
+        </section>
+      )}
 
       <section className="container">
         <div className="section-head">
@@ -357,6 +321,47 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      {publishedPosts.length > 0 && (
+        <section className="container" style={{ paddingBottom: 60 }}>
+          <div className="section-head">
+            <div>
+              <div className="eyebrow" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <BookOpen size={12} /> Le Journal Rak Group
+              </div>
+              <h2>
+                Conseils, rituels &amp; <em>savoir-faire</em>
+              </h2>
+            </div>
+            <Link href="/blog" className="link">
+              Lire tout le journal →
+            </Link>
+          </div>
+          <div className="blog-grid">
+            {publishedPosts.map((post) => {
+              const b = post.brand === 'all' ? null : BRANDS[post.brand];
+              return (
+                <Link key={post.id} href="/blog" className="blog-card">
+                  <div className="blog-card-top">
+                    <span
+                      className="pill"
+                      style={b ? { background: b.soft, color: b.color } : undefined}
+                    >
+                      {b ? b.name : 'Maison Rak'} · {post.category}
+                    </span>
+                  </div>
+                  <h3>{post.title}</h3>
+                  <p className="muted">{post.excerpt}</p>
+                  <div className="blog-card-foot">
+                    <small className="muted">{post.author}</small>
+                    <span className="link">Lire →</span>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

@@ -17,7 +17,7 @@ import { ProductArt } from '@/components/ProductArt';
 import { ProductCard } from '@/components/ProductCard';
 import { useMarketplace } from '@/components/MarketplaceContext';
 import { formatFcfa, priceFrom } from '@/lib/pricing';
-import type { Brand, BrandId, Product } from '@/lib/types';
+import type { Brand, BrandBanner, BrandId, Product } from '@/lib/types';
 
 const ATTR_CONFIG: Record<
   BrandId,
@@ -66,10 +66,12 @@ export function BrandCatalogClient({
   brand,
   products,
   initialCategory,
+  banner,
 }: {
   brand: Brand;
   products: Product[];
   initialCategory?: string;
+  banner?: BrandBanner;
 }) {
   const { openSizeGuide } = useMarketplace();
   const [cats, setCats] = useState<string[]>(
@@ -77,6 +79,8 @@ export function BrandCatalogClient({
   );
   const [attrs, setAttrs] = useState<string[]>([]);
   const [maxPrice, setMaxPrice] = useState(200000);
+  const [onlyNewOrLimited, setOnlyNewOrLimited] = useState(false);
+  const [onlyInStock, setOnlyInStock] = useState(false);
   const [sort, setSort] = useState('pop');
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
@@ -93,8 +97,11 @@ export function BrandCatalogClient({
   const filtered = useMemo(() => {
     const list = products.filter(
       (p) =>
+        p.active !== false &&
         (!cats.length || cats.includes(p.cat)) &&
         (!attrs.length || attrs.some((v) => attr.test(p, v))) &&
+        (!onlyNewOrLimited || p.badge === 'Nouveau' || Boolean(p.limited) || p.badge === 'Série limitée') &&
+        (!onlyInStock || p.stock > 0) &&
         priceFrom(p) <= maxPrice
     );
     const sorted = [...list];
@@ -105,7 +112,7 @@ export function BrandCatalogClient({
       sorted.sort((a, b) => Number(b.badge === 'Nouveau') - Number(a.badge === 'Nouveau'));
     else sorted.sort((a, b) => b.reviews - a.reviews);
     return sorted;
-  }, [products, cats, attrs, maxPrice, sort, attr]);
+  }, [products, cats, attrs, maxPrice, onlyNewOrLimited, onlyInStock, sort, attr]);
 
   return (
     <div>
@@ -119,8 +126,14 @@ export function BrandCatalogClient({
               {brand.zone} · {brand.verb}
             </div>
             <h1>{brand.name}</h1>
-            <div className="tagline">{brand.tagline}</div>
+            <div className="tagline">{banner?.headline || brand.tagline}</div>
             <p>{brand.desc}</p>
+            {banner?.promoText && (
+              <div className="brand-promo-callout">
+                <Sparkles size={14} />
+                <span>{banner.promoText}</span>
+              </div>
+            )}
             <div className="chips">
               {brand.cats.map((c) => (
                 <button
@@ -210,6 +223,26 @@ export function BrandCatalogClient({
                 </label>
               ))
             )}
+          </div>
+
+          <div className="filter-group">
+            <h4>Disponibilité &amp; éditions</h4>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={onlyNewOrLimited}
+                onChange={(e) => setOnlyNewOrLimited(e.target.checked)}
+              />
+              Nouveautés &amp; séries limitées
+            </label>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={onlyInStock}
+                onChange={(e) => setOnlyInStock(e.target.checked)}
+              />
+              En stock uniquement
+            </label>
           </div>
 
           <div className="filter-group">

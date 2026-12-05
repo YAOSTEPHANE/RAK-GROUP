@@ -26,9 +26,17 @@ import {
   calculateTotals,
   formatFcfa,
 } from '@/lib/pricing';
-import type { PaymentId, Product, ShippingId } from '@/lib/types';
+import type { PaymentId, Product, Promotion, ShippingId, StoreSettings } from '@/lib/types';
 
-export function CheckoutClient({ products }: { products: Product[] }) {
+export function CheckoutClient({
+  products,
+  promotions,
+  settings,
+}: {
+  products: Product[];
+  promotions?: Promotion[];
+  settings?: StoreSettings;
+}) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const promoCode = searchParams.get('promo');
@@ -52,7 +60,8 @@ export function CheckoutClient({ products }: { products: Product[] }) {
   });
 
   const byId = new Map(products.map((p) => [p.id, p]));
-  const totals = calculateTotals(cart, byId, { shipId, promoCode });
+  const totals = calculateTotals(cart, byId, { shipId, promoCode, promotions, settings });
+  const freeThreshold = settings?.freeShippingThreshold ?? FREE_SHIPPING_THRESHOLD;
 
   if (!cart.length) {
     return (
@@ -237,7 +246,7 @@ export function CheckoutClient({ products }: { products: Product[] }) {
             </h3>
             {SHIPPING_OPTIONS.map((opt) => {
               const cost =
-                (opt.free && totals.base >= FREE_SHIPPING_THRESHOLD) || opt.price === 0
+                (opt.free && totals.base >= freeThreshold) || opt.price === 0
                   ? 0
                   : opt.price;
               return (
@@ -406,7 +415,7 @@ export function CheckoutClient({ products }: { products: Product[] }) {
           )}
           {totals.promo > 0 && (
             <div className="sum-row disc">
-              <span>Code BIENVENUE</span>
+              <span>Code {promoCode?.toUpperCase() || 'BIENVENUE'}</span>
               <span>−{formatFcfa(totals.promo)}</span>
             </div>
           )}

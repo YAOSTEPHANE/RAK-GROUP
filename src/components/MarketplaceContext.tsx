@@ -2,14 +2,19 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import {
   Check,
+  Grid,
+  Home,
   MessageCircle,
   RefreshCw,
   Ruler,
   ShieldCheck,
+  ShoppingBag,
   Sparkles,
   Truck,
+  User,
   X,
 } from 'lucide-react';
 import { SIZE_TABLE, recommendShoeSize } from '@/lib/pricing';
@@ -24,6 +29,7 @@ interface ToastState {
 
 interface MarketplaceContextValue {
   cart: CartItem[];
+  savedForLater: CartItem[];
   favs: string[];
   cartOpen: boolean;
   openCartDrawer: () => void;
@@ -32,6 +38,9 @@ interface MarketplaceContextValue {
   addToCart: (item: CartItem, silent?: boolean) => void;
   updateQty: (key: string, delta: number) => void;
   removeFromCart: (key: string) => void;
+  saveForLater: (key: string) => void;
+  moveSavedToCart: (key: string) => void;
+  removeSaved: (key: string) => void;
   clearCart: () => void;
   toggleFav: (productId: string) => void;
   notify: (message: string, showCartLink?: boolean) => void;
@@ -50,11 +59,14 @@ export function useMarketplace() {
 export function MarketplaceProvider({
   children,
   products = [],
+  announcementBar,
 }: {
   children: React.ReactNode;
   products?: Product[];
+  announcementBar?: string;
 }) {
   const [cart, setCart] = useState<CartItem[]>([]);
+  const [savedForLater, setSavedForLater] = useState<CartItem[]>([]);
   const [favs, setFavs] = useState<string[]>(['e2', 's5']);
   const [hydrated, setHydrated] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
@@ -74,11 +86,16 @@ export function MarketplaceProvider({
   useEffect(() => {
     try {
       const savedCart = localStorage.getItem('rak_next_cart');
+      const savedLater = localStorage.getItem('rak_next_saved');
       const savedFavs = localStorage.getItem('rak_next_favs');
       if (savedCart) {
         const parsed = JSON.parse(savedCart) as CartItem[];
         // Filter out legacy Euro-priced items (< 500 FCFA) after FCFA migration
         setCart(parsed.filter((item) => item.price >= 500));
+      }
+      if (savedLater) {
+        const parsed = JSON.parse(savedLater) as CartItem[];
+        setSavedForLater(parsed.filter((item) => item.price >= 500));
       }
       if (savedFavs) setFavs(JSON.parse(savedFavs));
     } catch {
@@ -91,6 +108,11 @@ export function MarketplaceProvider({
     if (!hydrated) return;
     localStorage.setItem('rak_next_cart', JSON.stringify(cart));
   }, [cart, hydrated]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    localStorage.setItem('rak_next_saved', JSON.stringify(savedForLater));
+  }, [savedForLater, hydrated]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -139,6 +161,39 @@ export function MarketplaceProvider({
     [notify]
   );
 
+  const saveForLater = useCallback(
+    (key: string) => {
+      setCart((prev) => {
+        const target = prev.find((x) => x.key === key);
+        if (target) {
+          setSavedForLater((sPrev) =>
+            sPrev.some((x) => x.key === key) ? sPrev : [target, ...sPrev]
+          );
+          notify('Article sauvegardé pour plus tard');
+        }
+        return prev.filter((x) => x.key !== key);
+      });
+    },
+    [notify]
+  );
+
+  const moveSavedToCart = useCallback(
+    (key: string) => {
+      setSavedForLater((prev) => {
+        const target = prev.find((x) => x.key === key);
+        if (target) {
+          addToCart(target, false);
+        }
+        return prev.filter((x) => x.key !== key);
+      });
+    },
+    [addToCart]
+  );
+
+  const removeSaved = useCallback((key: string) => {
+    setSavedForLater((prev) => prev.filter((x) => x.key !== key));
+  }, []);
+
   const clearCart = useCallback(() => setCart([]), []);
 
   const toggleFav = useCallback(
@@ -180,6 +235,7 @@ export function MarketplaceProvider({
     <MarketplaceContext.Provider
       value={{
         cart,
+        savedForLater,
         favs,
         cartOpen,
         openCartDrawer: () => setCartOpen(true),
@@ -188,6 +244,9 @@ export function MarketplaceProvider({
         addToCart,
         updateQty,
         removeFromCart,
+        saveForLater,
+        moveSavedToCart,
+        removeSaved,
         clearCart,
         toggleFav,
         notify,
@@ -195,7 +254,7 @@ export function MarketplaceProvider({
         openAdviceModal: (productName = 'Rak Hair') => setModal({ advice: productName }),
       }}
     >
-      <SiteShell products={products}>{children}</SiteShell>
+      <SiteShell products={products} announcementBar={announcementBar}>{children}</SiteShell>
 
       {quickViewProduct && (
         <QuickViewModal
@@ -376,17 +435,46 @@ export function MarketplaceProvider({
 function SiteShell({
   children,
   products,
+  announcementBar,
 }: {
   children: React.ReactNode;
   products: Product[];
+  announcementBar?: string;
 }) {
-  const { openSizeGuide, openAdviceModal, notify } = useMarketplace();
+  const pathname = usePathname();
+  const { cart, openSizeGuide, openAdviceModal, notify } = useMarketplace();
   const [newsletterEmail, setNewsletterEmail] = useState('');
   const [conciergeOpen, setConciergeOpen] = useState(false);
+  const [cookieChoice, setCookieChoice] = useState<'pending' | 'accepted' | 'essential'>('accepted');
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('rak_rgpd_consent');
+      if (!saved) setCookieChoice('pending');
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  function saveCookieConsent(choice: 'accepted' | 'essential') {
+    setCookieChoice(choice);
+    try {
+      localStorage.setItem('rak_rgpd_consent', choice);
+    } catch {
+      // ignore
+    }
+    notify(choice === 'accepted' ? 'Préférences enregistrées.' : 'Cookies essentiels uniquement.');
+  }
+
+  const cartCount = cart.reduce((s, item) => s + item.qty, 0);
+
+  if (pathname?.startsWith('/admin')) {
+    return <main>{children}</main>;
+  }
 
   return (
     <>
-      <PublicHeader products={products} />
+      <PublicHeader products={products} announcementBar={announcementBar} />
 
       <main>{children}</main>
 
@@ -479,9 +567,13 @@ function SiteShell({
               <Link href="/marques/hair">Rak Hair</Link>
               <Link href="/marques/sandale">Mo Sandale</Link>
               <Link href="/look">Composer mon look</Link>
+              <Link href="/offres">Offres &amp; ventes privées</Link>
+              <Link href="/blog">Le Journal &amp; conseils</Link>
+              <Link href="/maison">La Maison &amp; boutiques</Link>
             </div>
             <div>
               <h5>Aide &amp; SAV</h5>
+              <Link href="/aide">Centre d&apos;aide &amp; FAQ</Link>
               <Link href="/compte?tab=returns">Retours &amp; échanges</Link>
               <button onClick={openSizeGuide} style={{ display: 'block', padding: '4px 0', opacity: 0.75, fontSize: 14 }}>
                 Guide des pointures
@@ -531,6 +623,62 @@ function SiteShell({
           </div>
         </div>
       </footer>
+
+      {cookieChoice === 'pending' && (
+        <div className="ux-cookie-banner" role="dialog" aria-label="Gestion des cookies RGPD">
+          <div>
+            <b>Vos préférences de confidentialité</b>
+            <p className="muted" style={{ fontSize: 12.5, marginTop: 2 }}>
+              Rak Group utilise des cookies essentiels pour votre panier unique et, avec votre
+              accord, pour personnaliser vos recommandations beauté.
+            </p>
+          </div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="btn btn-outline"
+              style={{ padding: '9px 16px', fontSize: 11.5 }}
+              onClick={() => saveCookieConsent('essential')}
+            >
+              Essentiels
+            </button>
+            <button
+              type="button"
+              className="btn btn-dark"
+              style={{ padding: '9px 16px', fontSize: 11.5 }}
+              onClick={() => saveCookieConsent('accepted')}
+            >
+              Tout accepter
+            </button>
+          </div>
+        </div>
+      )}
+
+      <nav className="ux-mobile-tabbar" aria-label="Navigation rapide mobile">
+        <Link href="/" className={pathname === '/' ? 'active' : ''}>
+          <Home size={19} />
+          <span>Accueil</span>
+        </Link>
+        <Link href="/recherche" className={pathname.startsWith('/recherche') || pathname.startsWith('/marques') ? 'active' : ''}>
+          <Grid size={19} />
+          <span>Catalogue</span>
+        </Link>
+        <Link href="/look" className={pathname === '/look' ? 'active' : ''}>
+          <Sparkles size={19} />
+          <span>Look −10%</span>
+        </Link>
+        <Link href="/panier" className={pathname === '/panier' ? 'active' : ''}>
+          <span style={{ position: 'relative', display: 'inline-flex' }}>
+            <ShoppingBag size={19} />
+            {cartCount > 0 && <em className="ux-tabbar-badge">{cartCount}</em>}
+          </span>
+          <span>Panier</span>
+        </Link>
+        <Link href="/compte" className={pathname === '/compte' ? 'active' : ''}>
+          <User size={19} />
+          <span>Compte</span>
+        </Link>
+      </nav>
     </>
   );
 }

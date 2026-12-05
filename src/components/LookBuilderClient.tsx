@@ -14,23 +14,43 @@ import {
   unitPrice,
   variantLabel,
 } from '@/lib/pricing';
-import type { BrandId, Product, VariantSelection } from '@/lib/types';
+import type { BrandId, CuratedLook, Product, VariantSelection } from '@/lib/types';
 
 export function LookBuilderClient({
   products,
   initialPreset,
+  looks,
+  lookDiscountRate = 0.1,
 }: {
   products: Product[];
   initialPreset?: string;
+  looks?: CuratedLook[];
+  lookDiscountRate?: number;
 }) {
   const router = useRouter();
   const { addToCart, notify, openSizeGuide } = useMarketplace();
   const byId = new Map(products.map((p) => [p.id, p]));
 
-  const validPreset =
-    initialPreset && initialPreset in LOOK_PRESETS
-      ? LOOK_PRESETS[initialPreset as keyof typeof LOOK_PRESETS]
-      : null;
+  const presetList: Array<{ key: string; name: string; hair: string; essence: string; sandale: string }> =
+    looks && looks.length > 0
+      ? looks.map((l) => ({
+          key: l.slug,
+          name: l.name,
+          hair: l.hairId,
+          essence: l.essenceId,
+          sandale: l.sandaleId,
+        }))
+      : (Object.keys(LOOK_PRESETS) as Array<keyof typeof LOOK_PRESETS>).map((key) => ({
+          key,
+          name: LOOK_PRESETS[key].name,
+          hair: LOOK_PRESETS[key].hair,
+          essence: LOOK_PRESETS[key].essence,
+          sandale: LOOK_PRESETS[key].sandale,
+        }));
+
+  const validPreset = initialPreset
+    ? presetList.find((p) => p.key === initialPreset) ?? null
+    : null;
 
   const [selected, setSelected] = useState<Record<BrandId, string | null>>({
     hair: validPreset ? validPreset.hair : null,
@@ -63,10 +83,9 @@ export function LookBuilderClient({
     .filter((p): p is Product => Boolean(p));
 
   const subTotal = pickedProducts.reduce((sum, p) => sum + unitPrice(p, selectionFor(p)), 0);
-  const discount = pickedProducts.length === 3 ? Math.round(subTotal * 0.1) : 0;
+  const discount = pickedProducts.length === 3 ? Math.round(subTotal * lookDiscountRate) : 0;
 
-  function applyPreset(key: keyof typeof LOOK_PRESETS) {
-    const preset = LOOK_PRESETS[key];
+  function applyPreset(preset: { key: string; name: string; hair: string; essence: string; sandale: string }) {
     setSelected({
       hair: preset.hair,
       essence: preset.essence,
@@ -147,10 +166,10 @@ export function LookBuilderClient({
         <span className="muted" style={{ alignSelf: 'center', fontSize: 13, marginRight: 4 }}>
           Looks prêts à porter :
         </span>
-        {(Object.keys(LOOK_PRESETS) as Array<keyof typeof LOOK_PRESETS>).map((key) => (
-          <button key={key} type="button" className="preset" onClick={() => applyPreset(key)}>
+        {presetList.map((preset) => (
+          <button key={preset.key} type="button" className="preset" onClick={() => applyPreset(preset)}>
             <Sparkles size={15} color="#B08D57" />
-            {LOOK_PRESETS[key].name}
+            {preset.name}
           </button>
         ))}
       </div>

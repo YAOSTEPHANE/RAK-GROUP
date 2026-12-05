@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { mutateDb, readDb } from '@/lib/store';
-import type { AdviceRequest } from '@/lib/types';
+import { appendAuditLog, extractActor, mutateDb, readDb } from '@/lib/store';
+import type { AdviceRequest, AdviceStatus } from '@/lib/types';
 
 export async function GET() {
   const db = readDb();
@@ -22,6 +22,7 @@ export async function POST(request: NextRequest) {
       texture: body.texture || 'À définir',
       channel: body.channel || 'WhatsApp',
       message: body.message || '',
+      status: 'Nouvelle',
       createdAt: new Date().toISOString(),
     };
     db.adviceRequests.unshift(reqItem);
@@ -29,4 +30,43 @@ export async function POST(request: NextRequest) {
   });
 
   return NextResponse.json({ adviceRequest: created }, { status: 201 });
+}
+
+export async function PATCH(request: NextRequest) {
+  const body = (await request.json()) as {
+    id?: string;
+    status?: AdviceStatus;
+    assignedTo?: string;
+    advisorNote?: string;
+    recommendedProductId?: string;
+  };
+  if (!body.id) {
+    return NextResponse.json({ error: 'Identifiant requis' }, { status: 400 });
+  }
+  const actor = extractActor(request);
+
+  const updated = mutateDb((db) => {
+    const item = db.adviceRequests.find((a) => a.id === body.id);
+    if (!item) return null;
+    if (body.status) item.status = body.status;
+    if (typeof body.assignedTo === 'string') item.assignedTo = body.assignedTo;
+    if (typeof body.advisorNote === 'string') item.advisorNote = body.advisorNote;
+    if (typeof body.recommendedProductId === 'string') {
+      item.recommendedProductId = body.recommendedProductId || undefined;
+    }
+
+    appendAuditLog(db, {
+      ...actor,
+      module: 'sav',
+      action: 'Suivi conseil Rak Hair',
+      target: item.id,
+      details: `${item.firstName} · Statut : ${item.status || 'Nouvelle'}`,
+    });
+    return item;
+  });
+
+  if (!updated) {
+    return NextResponse.json({ error: 'Demande introuvable' }, { status: 404 });
+  }
+  return NextResponse.json({ adviceRequest: updated });
 }

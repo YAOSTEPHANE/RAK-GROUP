@@ -21,6 +21,14 @@ export default async function BrandPage({
   const brandId = brand as BrandId;
   const db = readDb();
   const products = db.products.filter((p) => p.brand === brandId);
+  const banner = db.brandBanners.find((b) => b.brand === brandId && b.active);
 
-  return <BrandCatalogClient brand={BRANDS[brandId]} products={products} initialCategory={cat} />;
+  return (
+    <BrandCatalogClient
+      brand={BRANDS[brandId]}
+      products={products}
+      initialCategory={cat}
+      banner={banner}
+    />
+  );
 }

@@ -53,7 +53,13 @@ function normalize(str: string): string {
     .toLowerCase();
 }
 
-export function PublicHeader({ products }: { products: Product[] }) {
+export function PublicHeader({
+  products,
+  announcementBar,
+}: {
+  products: Product[];
+  announcementBar?: string;
+}) {
   const pathname = usePathname();
   const router = useRouter();
   const {
@@ -175,7 +181,11 @@ export function PublicHeader({ products }: { products: Product[] }) {
           <span className="ux-topbar-left">
             <Sparkles size={13} color="#C9A56A" />
             <span>
-              Livraison offerte dès <b>40 000 FCFA</b> · <b>−10 %</b> sur votre look complet (3 univers)
+              {announcementBar || (
+                <>
+                  Livraison offerte dès <b>40 000 FCFA</b> · <b>−10 %</b> sur votre look complet (3 univers)
+                </>
+              )}
             </span>
           </span>
           <div className="ux-topbar-links">
@@ -186,6 +196,8 @@ export function PublicHeader({ products }: { products: Product[] }) {
             <button type="button" onClick={() => openAdviceModal()}>
               Conseil Rak Hair
             </button>
+            <span aria-hidden="true">·</span>
+            <Link href="/aide">Aide &amp; SAV</Link>
             <span aria-hidden="true">·</span>
             <Link href="/admin">Back-office</Link>
           </div>
@@ -254,6 +266,15 @@ export function PublicHeader({ products }: { products: Product[] }) {
                 <Sparkles size={14} />
                 <span>Composer mon look</span>
                 <em className="ux-promo-tag">−10 %</em>
+              </Link>
+            </div>
+
+            <div className="ux-nav-item" onMouseEnter={() => openMega(null)}>
+              <Link
+                href="/offres"
+                className={`ux-nav-link ${pathname === '/offres' ? 'is-active' : ''}`}
+              >
+                <span>Offres</span>
               </Link>
             </div>
 
@@ -385,17 +406,21 @@ export function PublicHeader({ products }: { products: Product[] }) {
                   <div>
                     <span className="ux-mega-subhead">La Maison Rak Group</span>
                     <div className="ux-maison-links">
-                      <Link href="/#universes" onClick={() => setActiveMega(null)}>
-                        <b>Nos 3 univers</b>
-                        <span>Se parfumer, se coiffer, se chausser</span>
+                      <Link href="/maison" onClick={() => setActiveMega(null)}>
+                        <b>Découvrir la Maison</b>
+                        <span>Histoire, promesse &amp; nos 3 boutiques</span>
                       </Link>
-                      <Link href="/compte?tab=profile" onClick={() => setActiveMega(null)}>
-                        <b>Mon profil beauté</b>
-                        <span>Recommandations adaptées à vos goûts</span>
+                      <Link href="/offres" onClick={() => setActiveMega(null)}>
+                        <b>Offres &amp; ventes privées</b>
+                        <span>Codes privilèges, ventes flash &amp; coffrets</span>
                       </Link>
-                      <Link href="/compte?tab=returns" onClick={() => setActiveMega(null)}>
-                        <b>Retours &amp; échanges</b>
-                        <span>Échange pointure offert sous 30 jours</span>
+                      <Link href="/blog" onClick={() => setActiveMega(null)}>
+                        <b>Le Journal &amp; conseils</b>
+                        <span>Rituels beauté, guides capillaires &amp; entretien</span>
+                      </Link>
+                      <Link href="/aide" onClick={() => setActiveMega(null)}>
+                        <b>Centre d&apos;aide &amp; FAQ</b>
+                        <span>Retours, échanges pointure &amp; contact</span>
                       </Link>
                     </div>
                   </div>
@@ -828,6 +853,18 @@ export function PublicHeader({ products }: { products: Product[] }) {
               })}
 
               <div className="ux-mobile-utils">
+                <Link href="/offres" onClick={() => setMobileOpen(false)}>
+                  <Gift size={16} /> Offres &amp; ventes privées
+                </Link>
+                <Link href="/blog" onClick={() => setMobileOpen(false)}>
+                  <Sparkles size={16} /> Le Journal &amp; conseils
+                </Link>
+                <Link href="/maison" onClick={() => setMobileOpen(false)}>
+                  <Crown size={16} /> La Maison &amp; boutiques
+                </Link>
+                <Link href="/aide" onClick={() => setMobileOpen(false)}>
+                  <MessageCircle size={16} /> Centre d&apos;aide &amp; FAQ
+                </Link>
                 <Link href="/compte" onClick={() => setMobileOpen(false)}>
                   <User size={16} /> Mon compte &amp; commandes
                 </Link>

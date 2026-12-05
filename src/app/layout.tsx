@@ -1,20 +1,20 @@
 import type { Metadata } from 'next';
-import { Cormorant_Garamond, Jost } from 'next/font/google';
+import { Playfair_Display, Plus_Jakarta_Sans } from 'next/font/google';
 import { MarketplaceProvider } from '@/components/MarketplaceContext';
 import { readDb } from '@/lib/store';
 import './globals.css';
 
-const cormorant = Cormorant_Garamond({
+const playfair = Playfair_Display({
   subsets: ['latin'],
-  weight: ['400', '500', '600'],
+  weight: ['400', '500', '600', '700'],
   style: ['normal', 'italic'],
-  variable: '--font-cormorant',
+  variable: '--font-display',
 });
 
-const jost = Jost({
+const jakarta = Plus_Jakarta_Sans({
   subsets: ['latin'],
-  weight: ['300', '400', '500', '600'],
-  variable: '--font-jost',
+  weight: ['300', '400', '500', '600', '700'],
+  variable: '--font-sans',
 });
 
 export const metadata: Metadata = {
@@ -26,9 +26,14 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   const db = readDb();
   return (
-    <html lang="fr" className={`${cormorant.variable} ${jost.variable}`}>
+    <html lang="fr" className={`${playfair.variable} ${jakarta.variable}`}>
       <body>
-        <MarketplaceProvider products={db.products}>{children}</MarketplaceProvider>
+        <MarketplaceProvider
+          products={db.products}
+          announcementBar={db.storeSettings.announcementBar}
+        >
+          {children}
+        </MarketplaceProvider>
       </body>
     </html>
   );

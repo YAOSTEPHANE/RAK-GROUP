@@ -10,5 +10,12 @@ export default async function LookPage({
 }) {
   const { preset } = await searchParams;
   const db = readDb();
-  return <LookBuilderClient products={db.products} initialPreset={preset} />;
+  return (
+    <LookBuilderClient
+      products={db.products}
+      initialPreset={preset}
+      looks={db.looks.filter((l) => l.active)}
+      lookDiscountRate={db.storeSettings.lookDiscountEnabled ? db.storeSettings.lookDiscountRate : 0}
+    />
+  );
 }

@@ -2,35 +2,89 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, ShieldCheck, Sparkles, Trash2, Truck } from 'lucide-react';
+import { ArrowRight, Bookmark, ShieldCheck, Sparkles, Trash2, Truck } from 'lucide-react';
 import { ProductArt } from '@/components/ProductArt';
 import { ProductCard } from '@/components/ProductCard';
 import { useMarketplace } from '@/components/MarketplaceContext';
 import { BRANDS, BRAND_ORDER } from '@/data/seed';
-import { FREE_SHIPPING_THRESHOLD, calculateTotals, formatFcfa } from '@/lib/pricing';
-import type { BrandId, Product } from '@/lib/types';
+import { FREE_SHIPPING_THRESHOLD, calculateTotals, evaluatePromoCode, formatFcfa } from '@/lib/pricing';
+import type { BrandId, Product, Promotion, StoreSettings } from '@/lib/types';
 
-export function CartClient({ products }: { products: Product[] }) {
-  const { cart, updateQty, removeFromCart, notify } = useMarketplace();
+export function CartClient({
+  products,
+  promotions,
+  settings,
+}: {
+  products: Product[];
+  promotions?: Promotion[];
+  settings?: StoreSettings;
+}) {
+  const {
+    cart,
+    savedForLater,
+    updateQty,
+    removeFromCart,
+    saveForLater,
+    moveSavedToCart,
+    removeSaved,
+    notify,
+  } = useMarketplace();
   const [promoInput, setPromoInput] = useState('');
   const [appliedPromo, setAppliedPromo] = useState<string | null>(null);
 
   const byId = new Map(products.map((p) => [p.id, p]));
-  const totals = calculateTotals(cart, byId, { shipId: 'domicile', promoCode: appliedPromo });
+  const totals = calculateTotals(cart, byId, {
+    shipId: 'domicile',
+    promoCode: appliedPromo,
+    promotions,
+    settings,
+  });
+  const freeThreshold = settings?.freeShippingThreshold ?? FREE_SHIPPING_THRESHOLD;
+  const lookPct = Math.round((settings?.lookDiscountRate ?? 0.1) * 100);
+  const loyaltyStep = Math.max(1, settings?.loyaltyFcfaPerPoint ?? 100);
+  const earnedPoints = Math.floor(totals.total / loyaltyStep);
   const brandSet = new Set<BrandId>(totals.brands);
   const missing = BRAND_ORDER.filter((b) => !brandSet.has(b));
-  const remain = Math.max(0, FREE_SHIPPING_THRESHOLD - totals.base);
+  const remain = Math.max(0, freeThreshold - totals.base);
   const suggestions = missing.flatMap((b) => products.filter((p) => p.brand === b).slice(0, 2));
 
   function handlePromo(e: React.FormEvent) {
     e.preventDefault();
     const code = promoInput.trim().toUpperCase();
+    if (!code) {
+      setAppliedPromo(null);
+      notify('Code retiré');
+      return;
+    }
+    if (promotions && promotions.length > 0) {
+      const res = evaluatePromoCode(
+        code,
+        totals.sub,
+        cart,
+        byId,
+        promotions,
+        totals.look > 0,
+        settings
+      );
+      if (res.valid) {
+        setAppliedPromo(code);
+        notify(
+          res.freeShipping
+            ? `Code ${code} appliqué : livraison offerte`
+            : `Code ${code} appliqué : −${formatFcfa(res.discount)}`
+        );
+      } else {
+        setAppliedPromo(null);
+        notify(res.error || 'Ce code n’est pas valide.');
+      }
+      return;
+    }
     if (code === 'BIENVENUE') {
       setAppliedPromo(code);
       notify('Code BIENVENUE appliqué : −3 000 FCFA');
     } else {
       setAppliedPromo(null);
-      notify(code ? 'Ce code n’est pas valide.' : 'Code retiré');
+      notify('Ce code n’est pas valide.');
     }
   }
 
@@ -56,6 +110,47 @@ export function CartClient({ products }: { products: Product[] }) {
             </Link>
           </div>
         </div>
+        {savedForLater.length > 0 && (
+          <div style={{ marginBottom: 60 }}>
+            <h3 style={{ fontSize: 28, marginBottom: 14 }}>
+              Sauvegardés pour plus tard ({savedForLater.length})
+            </h3>
+            <div className="saved-grid">
+              {savedForLater.map((item) => {
+                const p = byId.get(item.id);
+                if (!p) return null;
+                return (
+                  <div key={item.key} className="saved-card">
+                    <div>
+                      <b>{p.name}</b>
+                      <div className="muted" style={{ fontSize: 12.5 }}>
+                        {item.label} · {formatFcfa(item.price)}
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <button
+                        type="button"
+                        className="btn btn-dark"
+                        style={{ padding: '8px 14px', fontSize: 11.5 }}
+                        onClick={() => moveSavedToCart(item.key)}
+                      >
+                        Remettre au panier
+                      </button>
+                      <button
+                        type="button"
+                        className="remove"
+                        onClick={() => removeSaved(item.key)}
+                        aria-label="Supprimer"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </div>
     );
   }
@@ -165,6 +260,13 @@ export function CartClient({ products }: { products: Product[] }) {
                           <button
                             type="button"
                             className="remove"
+                            onClick={() => saveForLater(item.key)}
+                          >
+                            <Bookmark size={14} /> Sauvegarder
+                          </button>
+                          <button
+                            type="button"
+                            className="remove"
                             onClick={() => removeFromCart(item.key)}
                           >
                             <Trash2 size={15} /> Retirer
@@ -180,6 +282,48 @@ export function CartClient({ products }: { products: Product[] }) {
               </div>
             );
           })}
+
+          {savedForLater.length > 0 && (
+            <div style={{ marginTop: 26 }}>
+              <h3 style={{ fontSize: 24, marginBottom: 12 }}>
+                Sauvegardés pour plus tard ({savedForLater.length})
+              </h3>
+              <div className="saved-grid">
+                {savedForLater.map((item) => {
+                  const p = byId.get(item.id);
+                  if (!p) return null;
+                  return (
+                    <div key={item.key} className="saved-card">
+                      <div>
+                        <b>{p.name}</b>
+                        <div className="muted" style={{ fontSize: 12.5 }}>
+                          {item.label} · {formatFcfa(item.price)}
+                        </div>
+                      </div>
+                      <div style={{ display: 'flex', gap: 8 }}>
+                        <button
+                          type="button"
+                          className="btn btn-dark"
+                          style={{ padding: '8px 14px', fontSize: 11.5 }}
+                          onClick={() => moveSavedToCart(item.key)}
+                        >
+                          Remettre
+                        </button>
+                        <button
+                          type="button"
+                          className="remove"
+                          onClick={() => removeSaved(item.key)}
+                          aria-label="Supprimer"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {suggestions.length > 0 && (
             <div style={{ marginTop: 34 }}>
@@ -221,7 +365,7 @@ export function CartClient({ products }: { products: Product[] }) {
               </span>
             )}
             <div className="progress">
-              <i style={{ width: `${Math.min(100, (totals.base / FREE_SHIPPING_THRESHOLD) * 100)}%` }} />
+              <i style={{ width: `${Math.min(100, (totals.base / freeThreshold) * 100)}%` }} />
             </div>
           </div>
 
@@ -234,14 +378,14 @@ export function CartClient({ products }: { products: Product[] }) {
           {totals.look > 0 && (
             <div className="sum-row disc">
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                <Sparkles size={13} /> Remise look complet (−10 %)
+                <Sparkles size={13} /> Remise look complet (−{lookPct} %)
               </span>
               <span>−{formatFcfa(totals.look)}</span>
             </div>
           )}
           {totals.promo > 0 && (
             <div className="sum-row disc">
-              <span>Code BIENVENUE</span>
+              <span>Code {appliedPromo || 'BIENVENUE'}</span>
               <span>−{formatFcfa(totals.promo)}</span>
             </div>
           )}
@@ -252,6 +396,9 @@ export function CartClient({ products }: { products: Product[] }) {
           <div className="sum-row sum-total">
             <span>Total TTC</span>
             <span>{formatFcfa(totals.total)}</span>
+          </div>
+          <div className="muted" style={{ fontSize: 12.5, textAlign: 'right', marginTop: 4 }}>
+            +<b>{earnedPoints}</b> points fidélité cumulés
           </div>
 
           <form className="promo" onSubmit={handlePromo}>

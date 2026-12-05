@@ -4,7 +4,9 @@ import type {
   CartItem,
   OrderItemSnapshot,
   Product,
+  Promotion,
   ShippingId,
+  StoreSettings,
   TotalsResult,
   VariantSelection,
 } from './types';
@@ -116,13 +118,106 @@ export function defaultSelection(product: Product, preferredSize = 38): VariantS
   return { v: 0, len: 0, o2: 0, size: firstAvailableSize };
 }
 
+export interface PromoEvalResult {
+  valid: boolean;
+  discount: number;
+  freeShipping: boolean;
+  promo?: Promotion;
+  error?: string;
+}
+
+export function evaluatePromoCode(
+  rawCode: string | null | undefined,
+  subTotal: number,
+  items: CartItem[],
+  productsById: Map<string, Product>,
+  promotions: Promotion[],
+  hasLookDiscount: boolean,
+  settings?: Partial<StoreSettings>
+): PromoEvalResult {
+  const code = (rawCode ?? '').trim().toUpperCase();
+  if (!code || subTotal <= 0) {
+    return { valid: false, discount: 0, freeShipping: false };
+  }
+
+  const promo = promotions.find((p) => p.code.toUpperCase() === code);
+  if (!promo) {
+    return { valid: false, discount: 0, freeShipping: false, error: 'Code promo introuvable.' };
+  }
+  if (!promo.active) {
+    return { valid: false, discount: 0, freeShipping: false, error: 'Ce code promo est désactivé.' };
+  }
+
+  const today = new Date().toISOString().slice(0, 10);
+  if (promo.startsAt && today < promo.startsAt.slice(0, 10)) {
+    return { valid: false, discount: 0, freeShipping: false, error: 'Ce code promo n’est pas encore actif.' };
+  }
+  if (promo.endsAt && today > promo.endsAt.slice(0, 10)) {
+    return { valid: false, discount: 0, freeShipping: false, error: 'Ce code promo est expiré.' };
+  }
+  if (promo.maxUses !== null && promo.usedCount >= promo.maxUses) {
+    return { valid: false, discount: 0, freeShipping: false, error: 'Limite d’utilisation atteinte.' };
+  }
+  if (subTotal < promo.minOrder) {
+    return {
+      valid: false,
+      discount: 0,
+      freeShipping: false,
+      error: `Minimum d'achat requis : ${formatFcfa(promo.minOrder)}.`,
+    };
+  }
+
+  const canStackPercent = settings?.lookStackableWithPercentPromo ?? false;
+  if (hasLookDiscount && !promo.stackableWithLook && !(promo.type === 'percent' && canStackPercent)) {
+    return {
+      valid: false,
+      discount: 0,
+      freeShipping: false,
+      error: 'Non cumulable avec la remise Look complet.',
+    };
+  }
+
+  let eligibleSub = subTotal;
+  if (promo.scope !== 'all') {
+    eligibleSub = items.reduce((sum, item) => {
+      const product = productsById.get(item.id);
+      return product?.brand === promo.scope ? sum + item.price * item.qty : sum;
+    }, 0);
+    if (eligibleSub <= 0) {
+      return {
+        valid: false,
+        discount: 0,
+        freeShipping: false,
+        error: 'Aucun article éligible pour cette marque dans le panier.',
+      };
+    }
+  }
+
+  if (promo.type === 'free_shipping') {
+    return { valid: true, discount: 0, freeShipping: true, promo };
+  }
+  if (promo.type === 'percent') {
+    const discount = Math.round(eligibleSub * (promo.value / 100));
+    return { valid: true, discount: Math.min(eligibleSub, discount), freeShipping: false, promo };
+  }
+  // fixed or gift_card
+  const discount = Math.min(eligibleSub, Math.round(promo.value));
+  return { valid: true, discount, freeShipping: false, promo };
+}
+
 export function calculateTotals(
   items: CartItem[],
   productsById: Map<string, Product>,
-  options: { shipId?: ShippingId; promoCode?: string | null } = {}
+  options: {
+    shipId?: ShippingId;
+    promoCode?: string | null;
+    promotions?: Promotion[];
+    settings?: Partial<StoreSettings>;
+  } = {}
 ): TotalsResult {
   const shipId = options.shipId ?? 'domicile';
   const promoCode = (options.promoCode ?? '').trim().toUpperCase();
+  const settings = options.settings;
 
   const sub = items.reduce((sum, item) => sum + item.price * item.qty, 0);
   const count = items.reduce((sum, item) => sum + item.qty, 0);
@@ -132,15 +227,40 @@ export function calculateTotals(
     if (product) brandSet.add(product.brand);
   }
   const brands = Array.from(brandSet);
-  const look = brands.length === 3 ? Math.round(sub * LOOK_DISCOUNT_RATE) : 0;
-  const promo = promoCode === 'BIENVENUE' && sub > 0 ? PROMO_BIENVENUE_DISCOUNT : 0;
+
+  const lookEnabled = settings?.lookDiscountEnabled ?? true;
+  const lookRate = settings?.lookDiscountRate ?? LOOK_DISCOUNT_RATE;
+  const look = lookEnabled && brands.length === 3 ? Math.round(sub * lookRate) : 0;
+
+  let promo = 0;
+  let forceFreeShip = false;
+
+  if (options.promotions && options.promotions.length > 0) {
+    const evalRes = evaluatePromoCode(
+      promoCode,
+      sub,
+      items,
+      productsById,
+      options.promotions,
+      look > 0,
+      settings
+    );
+    if (evalRes.valid) {
+      promo = evalRes.discount;
+      forceFreeShip = evalRes.freeShipping;
+    }
+  } else if (promoCode === 'BIENVENUE' && sub > 0) {
+    promo = PROMO_BIENVENUE_DISCOUNT;
+  }
+
   const base = Math.max(0, Math.round(sub - look - promo));
+  const freeThreshold = settings?.freeShippingThreshold ?? FREE_SHIPPING_THRESHOLD;
 
   const shipOpt = SHIPPING_OPTIONS.find((s) => s.id === shipId) ?? SHIPPING_OPTIONS[0];
   const ship =
-    items.length === 0
+    items.length === 0 || forceFreeShip
       ? 0
-      : shipOpt.free && base >= FREE_SHIPPING_THRESHOLD
+      : shipOpt.free && base >= freeThreshold
         ? 0
         : shipOpt.price;
 

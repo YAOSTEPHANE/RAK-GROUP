@@ -5,7 +5,7 @@ import {
   PAYMENT_OPTIONS,
   SHIPPING_OPTIONS,
 } from '@/lib/pricing';
-import { mutateDb, readDb } from '@/lib/store';
+import { appendAuditLog, mutateDb, readDb } from '@/lib/store';
 import type { BrandId, CartItem, Order, OrderItemSnapshot, PaymentId, ShippingId } from '@/lib/types';
 
 export async function GET() {
@@ -55,6 +55,7 @@ export async function POST(request: NextRequest) {
     const productsById = new Map(db.products.map((p) => [p.id, p]));
     const sanitizedItems: CartItem[] = [];
     const snapshots: OrderItemSnapshot[] = [];
+    const orderNo = `RG-2026-${Math.floor(10550 + Math.random() * 89000)}`;
 
     for (const item of body.items!) {
       const product = productsById.get(item.id);
@@ -67,11 +68,26 @@ export async function POST(request: NextRequest) {
         label: item.label,
         price: item.price,
         qty: item.qty,
+        fulfillmentStatus: 'pending',
       });
+      const prevStock = product.stock;
       product.stock = Math.max(0, product.stock - item.qty);
       if (product.limited) {
         product.limited.left = Math.max(0, product.limited.left - item.qty);
       }
+      db.stockMovements.unshift({
+        id: `sm-${Date.now().toString(36)}-${product.id}`,
+        productId: product.id,
+        productName: product.name,
+        brand: product.brand,
+        type: 'order',
+        delta: -item.qty,
+        previousStock: prevStock,
+        newStock: product.stock,
+        reason: `Commande ${orderNo}`,
+        actor: 'Système Checkout',
+        createdAt: new Date().toISOString(),
+      });
     }
 
     if (!sanitizedItems.length) {
@@ -80,24 +96,35 @@ export async function POST(request: NextRequest) {
 
     const shipId: ShippingId = body.shipId ?? 'domicile';
     const payId: PaymentId = body.payId ?? 'card';
+    const promoCode = body.promoCode?.trim().toUpperCase() || undefined;
     const totals = calculateTotals(sanitizedItems, productsById, {
       shipId,
-      promoCode: body.promoCode,
+      promoCode,
+      promotions: db.promotions,
+      settings: db.storeSettings,
     });
+
+    if (promoCode && (totals.promo > 0 || totals.ship === 0)) {
+      const promoObj = db.promotions.find((p) => p.code.toUpperCase() === promoCode);
+      if (promoObj) promoObj.usedCount += 1;
+    }
+
     const breakdown = computeBrandBreakdown(snapshots, totals.look + totals.promo);
     const shipLabel = SHIPPING_OPTIONS.find((s) => s.id === shipId)?.t ?? 'Livraison à domicile';
     const payLabel = PAYMENT_OPTIONS.find((p) => p.id === payId)?.t ?? 'Carte bancaire';
+    const customerName = body.customerName?.trim() || 'Mireille Kouassi';
+    const email = body.email?.trim() || 'mireille.k@email.com';
 
     const order: Order = {
-      no: `RG-2026-${Math.floor(10500 + Math.random() * 89000)}`,
+      no: orderNo,
       date: new Date().toLocaleDateString('fr-FR', {
         day: 'numeric',
         month: 'long',
         year: 'numeric',
       }),
       createdAt: new Date().toISOString(),
-      customerName: body.customerName?.trim() || 'Mireille Kouassi',
-      email: body.email?.trim() || 'mireille.k@email.com',
+      customerName,
+      email,
       phone: body.phone?.trim() || '',
       address: body.address?.trim() || '12 rue des Lilas',
       city: body.city?.trim() || '75011 Paris',
@@ -114,10 +141,46 @@ export async function POST(request: NextRequest) {
       giftWrap: Boolean(body.giftWrap),
       giftMessage: body.giftWrap ? body.giftMessage?.slice(0, 250) : undefined,
       breakdown,
+      promoCodeUsed: promoCode,
     };
 
     db.orders.unshift(order);
-    db.loyaltyPoints += Math.floor(order.total / 100);
+
+    const ptsPerFcfa = Math.max(1, db.storeSettings?.loyaltyFcfaPerPoint || 100);
+    const earnedPoints = Math.floor(order.total / ptsPerFcfa);
+    db.loyaltyPoints += earnedPoints;
+
+    const existingCust = db.customers.find(
+      (c) => c.email.toLowerCase() === email.toLowerCase()
+    );
+    if (existingCust) {
+      existingCust.loyaltyPoints += earnedPoints;
+    } else {
+      db.customers.unshift({
+        id: `cust-${Date.now().toString(36)}`,
+        fullName: customerName,
+        email,
+        phone: body.phone?.trim() || '',
+        city: body.city?.trim() || 'Abidjan',
+        country: body.country?.trim() || "Côte d'Ivoire",
+        segment: breakdown.length >= 2 ? 'VIP Multi-marques' : 'Nouvelle',
+        loyaltyPoints: earnedPoints,
+        beautyProfile: db.beautyProfile,
+        consents: { newsletter: true, sms: false, profiling: true },
+        notes: `Créée automatiquement via commande ${orderNo}.`,
+        createdAt: new Date().toISOString(),
+      });
+    }
+
+    appendAuditLog(db, {
+      actorName: customerName,
+      actorRole: 'super_admin',
+      module: 'orders',
+      action: 'Nouvelle commande',
+      target: orderNo,
+      details: `${order.items.length} article(s) · ${order.total} FCFA (${order.pay})`,
+    });
+
     return order;
   });
 
