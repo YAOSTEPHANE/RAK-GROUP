@@ -546,9 +546,18 @@ address {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(232px, 1fr));
   gap: 22px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
 }
 .grid.four {
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.grid > *,
+.card {
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
 }
 .card {
   background: #fff;
@@ -611,6 +620,8 @@ address {
   flex-direction: column;
   gap: 3px;
   flex: 1;
+  min-width: 0;
+  overflow: hidden;
 }
 .card-brand {
   font-size: 10.5px;
@@ -632,6 +643,12 @@ address {
   align-items: center;
   margin-top: auto;
   padding-top: 12px;
+  min-width: 0;
+  gap: 6px;
+}
+.card-foot .price {
+  min-width: 0;
+  overflow-wrap: break-word;
 }
 .price {
   font-weight: 500;
@@ -2238,7 +2255,7 @@ footer a:hover {
     grid-template-columns: 1fr;
   }
   .grid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
   }
 }
@@ -4744,7 +4761,7 @@ body {
     height: 36px;
   }
   .grid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
   }
   .brand-hero-art .bubble {
@@ -6869,7 +6886,10 @@ body {
 .acc-page {
   padding: 28px 24px 84px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 24px;
+  width: 100%;
+  overflow-x: clip;
 }
 
 .acc-hero {
@@ -7059,9 +7079,10 @@ body {
 /* Account Layout */
 .acc-layout {
   display: grid;
-  grid-template-columns: 278px 1fr;
+  grid-template-columns: 278px minmax(0, 1fr);
   gap: 22px;
   align-items: start;
+  width: 100%;
 }
 
 .acc-side-card {
@@ -7072,8 +7093,11 @@ body {
   border-radius: 22px;
   padding: 16px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   box-shadow: var(--shadow-sm);
+  width: 100%;
+  overflow: hidden;
 }
 
 .acc-side-title {
@@ -7445,10 +7469,14 @@ body {
 
 @media (max-width: 1080px) {
   .acc-kpi-grid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .acc-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .acc-panel .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
   }
   .acc-side-card {
     position: static;
@@ -7458,6 +7486,9 @@ body {
     overflow-x: auto;
     padding-bottom: 4px;
     scrollbar-width: none;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
   }
   .acc-layout .acc-nav::-webkit-scrollbar {
     display: none;
@@ -8104,14 +8135,8 @@ body {
 }
 
 @media (max-width: 355px) {
-  .home-stats-band,
-  .acc-kpi-grid,
-  .acc-hero-actions {
+  .home-stats-band {
     grid-template-columns: 1fr;
-  }
-
-  .acc-hero-actions .btn-gold {
-    grid-column: auto;
   }
 }
 
@@ -10071,5 +10096,445 @@ footer a.foot-brand-logo:hover {
 
   .cart-look-chips {
     grid-template-columns: 1fr;
+  }
+}
+
+/* ============================================================================
+ * CLIENT SPACE (/compte) SMALL-SCREEN ULTRA-PREMIUM POLISH (320px – 640px)
+ * ========================================================================== */
+.acc-page > *,
+.acc-layout > *,
+.acc-stack > *,
+.acc-hero,
+.acc-side-card,
+.acc-panel,
+.acc-order-filters,
+.acc-live-order,
+.acc-loyalty-card {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.acc-hero,
+.acc-stack,
+.acc-live-order,
+.acc-loyalty-card {
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+}
+
+.acc-panel {
+  width: 100%;
+  overflow: hidden;
+}
+
+@media (min-width: 1081px) {
+  .acc-panel .grid {
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 16px;
+  }
+}
+
+.acc-order-total-box {
+  margin-left: auto;
+  text-align: right;
+  align-self: center;
+}
+
+@media (max-width: 640px) {
+  .acc-page {
+    padding: 12px 12px 76px;
+    gap: 14px;
+  }
+
+  .acc-side-card {
+    position: sticky;
+    top: 58px;
+    z-index: 20;
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    padding: 8px 10px;
+    border-radius: 14px;
+  }
+
+  .acc-layout .acc-nav {
+    gap: 6px;
+    padding-bottom: 2px;
+  }
+
+  .acc-nav-btn {
+    padding: 8px 11px;
+    font-size: 12px;
+    gap: 6px;
+    border-radius: 10px;
+  }
+
+  .acc-nav-badge {
+    font-size: 10px;
+    padding: 1px 6px;
+  }
+
+  .order-card {
+    padding: 14px 13px;
+    border-radius: 15px;
+  }
+
+  .acc-live-order {
+    padding: 14px 12px;
+    gap: 10px;
+  }
+
+  .acc-guest-banner {
+    padding: 14px 13px;
+    border-radius: 15px;
+  }
+
+  .acc-addr-form,
+  .acc-main .form-card {
+    padding: 15px 13px;
+    border-radius: 15px;
+  }
+
+  .addr {
+    padding: 14px 13px;
+    border-radius: 15px;
+  }
+
+  .acc-panel-head {
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .acc-panel-head .btn {
+    width: auto;
+  }
+
+  .acc-panel .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .acc-panel .card-body {
+    padding: 7px 8px 8px;
+  }
+
+  .acc-panel .card-brand {
+    font-size: 8px;
+    letter-spacing: 0.08em;
+  }
+
+  .acc-panel .card-name {
+    font-size: 12.5px;
+  }
+
+  .acc-panel .card-meta {
+    font-size: 9.5px;
+    max-width: 100%;
+    overflow: hidden;
+  }
+
+  .acc-panel .price {
+    font-size: 11.5px;
+  }
+
+  .acc-panel .add-mini {
+    width: 26px;
+    height: 26px;
+    font-size: 14px;
+  }
+}
+
+@media (max-width: 480px) {
+  .acc-order-total-box {
+    flex-basis: 100%;
+    margin-left: 0;
+    text-align: left;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding-top: 8px;
+    border-top: 1px dashed var(--line);
+  }
+
+  .acc-order-total-box br {
+    display: none;
+  }
+
+  .acc-saved-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 12px;
+  }
+
+  .acc-saved-row > div:last-child {
+    width: 100%;
+  }
+
+  .acc-saved-row > div:last-child .btn:first-child {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .acc-live-foot > div:last-child {
+    width: 100%;
+  }
+
+  .acc-live-foot > div:last-child .btn {
+    flex: 1 1 130px;
+    justify-content: center;
+  }
+
+  .acc-guest-banner > div:last-child {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .acc-guest-banner .btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .acc-invoice-row {
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .acc-invoice-row > span:last-child {
+    white-space: nowrap;
+    flex-shrink: 0;
+    font-weight: 600;
+  }
+
+  .acc-switch-row > div {
+    min-width: 0;
+    flex: 1;
+  }
+}
+
+@media (max-width: 430px) {
+  .acc-page {
+    padding: 10px 10px 76px;
+    gap: 12px;
+  }
+
+  .acc-hero {
+    padding: 15px 13px;
+    border-radius: 18px;
+    gap: 12px;
+  }
+
+  .acc-hero-identity {
+    gap: 11px;
+    align-items: flex-start;
+  }
+
+  .acc-hero-avatar {
+    width: 44px;
+    height: 44px;
+    font-size: 16px;
+  }
+
+  .acc-hero-badges {
+    gap: 5px;
+    margin-bottom: 4px;
+  }
+
+  .acc-tier-pill,
+  .acc-status-pill {
+    font-size: 10px;
+    padding: 2px 8px;
+  }
+
+  .acc-hero-identity h1 {
+    font-size: clamp(18px, 5.4vw, 22px);
+  }
+
+  .acc-hero-identity p {
+    font-size: 11.5px;
+    line-height: 1.4;
+  }
+
+  .acc-hero-actions {
+    gap: 6px;
+  }
+
+  .acc-hero-actions .btn,
+  .acc-hero-actions .acc-ghost-btn {
+    padding: 8px 8px;
+    min-height: 38px;
+    font-size: 11.5px;
+  }
+
+  .acc-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .acc-kpi-card {
+    padding: 10px 11px;
+    border-radius: 13px;
+    gap: 2px;
+  }
+
+  .acc-kpi-card small {
+    font-size: 9.5px;
+    letter-spacing: 0.09em;
+  }
+
+  .acc-kpi-card b {
+    font-size: 16px;
+  }
+
+  .acc-kpi-card span {
+    font-size: 10.5px;
+    line-height: 1.25;
+  }
+
+  .acc-panel {
+    padding: 14px 12px;
+    border-radius: 16px;
+  }
+
+  .acc-panel-head h2 {
+    font-size: clamp(18px, 5.2vw, 22px);
+  }
+
+  .acc-shortcut {
+    padding: 11px 12px;
+    border-radius: 13px;
+    gap: 10px;
+  }
+
+  .acc-shortcut b {
+    font-size: 13px;
+  }
+
+  .acc-live-thumbs {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .acc-mini-thumb {
+    width: 42px;
+    height: 42px;
+  }
+
+  .order-items .oi {
+    width: 50px;
+    height: 50px;
+  }
+
+  .acc-loyalty-card {
+    padding: 16px 14px;
+    border-radius: 16px;
+    gap: 13px;
+  }
+
+  .acc-loyalty-top h2 {
+    font-size: 20px;
+  }
+
+  .acc-loyalty-pts b {
+    font-size: 24px;
+  }
+
+  .acc-loyalty-bar-meta {
+    flex-wrap: wrap;
+    gap: 4px;
+    font-size: 11.5px;
+  }
+
+  .acc-loyalty-perks {
+    gap: 8px 12px;
+    font-size: 11.5px;
+  }
+
+  .acc-redeem-card,
+  .acc-voucher-card {
+    padding: 13px 12px;
+    border-radius: 14px;
+  }
+
+  .acc-redeem-card h3 {
+    font-size: 18px;
+  }
+
+  .acc-pref-option,
+  .acc-pay-card,
+  .acc-switch-row {
+    padding: 11px 12px;
+    border-radius: 12px;
+  }
+}
+
+@media (max-width: 375px) {
+  .acc-page {
+    padding: 8px 8px 74px;
+    gap: 10px;
+  }
+
+  .acc-side-card {
+    top: 54px;
+    padding: 6px 8px;
+  }
+
+  .acc-nav-btn {
+    padding: 7px 10px;
+    font-size: 11.5px;
+  }
+
+  .acc-hero {
+    padding: 13px 11px;
+  }
+
+  .acc-hero-avatar {
+    width: 40px;
+    height: 40px;
+    font-size: 14.5px;
+  }
+
+  .acc-hero-actions .btn,
+  .acc-hero-actions .acc-ghost-btn {
+    font-size: 11px;
+    padding: 7px 6px;
+  }
+
+  .acc-kpi-card {
+    padding: 9px 9px;
+  }
+
+  .acc-kpi-card b {
+    font-size: 15px;
+  }
+
+  .acc-panel {
+    padding: 12px 10px;
+  }
+
+  .order-card {
+    padding: 12px 10px;
+  }
+
+  .order-items .oi {
+    width: 44px;
+    height: 44px;
+  }
+
+  .acc-panel form button[type='submit'],
+  .acc-panel .btn-dark {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+@media (max-width: 340px) {
+  .acc-panel .grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

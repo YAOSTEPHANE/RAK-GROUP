@@ -672,7 +672,7 @@ export function AccountClient({
               <span>{initials}</span>
               {authUser && <i className="acc-online-dot" title="Session vérifiée" />}
             </div>
-            <div>
+            <div style={{ minWidth: 0, flex: 1 }}>
               <div className="acc-hero-badges">
                 <span className="acc-tier-pill">
                   <Crown size={12} /> {tier.name}
@@ -684,7 +684,8 @@ export function AccountClient({
               <h1>Bonjour, {displayName}</h1>
               <p>
                 {authUser ? authUser.email : 'mireille.kouassi@example.com'} ·{' '}
-                {identityForm.city} · Un compte unique pour Rak&apos;Essence, Rak Hair et Mo Sandale
+                {identityForm.city} · Un compte unique pour Rak&apos;Essence, Rak&apos;hair, Mô
+                Sandales et Vos Épices 100% BIO
               </p>
             </div>
           </div>
@@ -982,7 +983,7 @@ export function AccountClient({
                   ))}
                 </div>
 
-                <div className="cat-search-box" style={{ minWidth: 210 }}>
+                <div className="cat-search-box">
                   <Search size={14} color="#7A6F66" />
                   <input
                     value={orderQuery}
@@ -1026,7 +1027,7 @@ export function AccountClient({
                             </div>
                           );
                         })}
-                        <div style={{ marginLeft: 'auto', textAlign: 'right', alignSelf: 'center' }}>
+                        <div className="acc-order-total-box">
                           <span className="muted" style={{ fontSize: 12 }}>
                             {o.pay} · Paiement unique
                           </span>
@@ -1270,11 +1271,11 @@ export function AccountClient({
                       const prod = byId.get(item.id);
                       return (
                         <div key={item.key} className="acc-saved-row">
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
                             <div className="acc-mini-thumb">
                               {prod && <ProductArt product={prod} />}
                             </div>
-                            <div>
+                            <div style={{ minWidth: 0 }}>
                               <b>{prod?.name ?? item.id}</b>
                               <div className="muted" style={{ fontSize: 12.5 }}>
                                 {item.label} · Qté {item.qty} · {formatFcfa(item.price * item.qty)}
@@ -2196,7 +2197,7 @@ export function AccountClient({
               </div>
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20, flexWrap: 'wrap' }}>
               <button
                 type="button"
                 className="btn btn-outline"
